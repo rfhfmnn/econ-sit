@@ -697,4 +697,208 @@ describe('MacroChart Component - Intelligent Temporal Periodicity Resampling', (
       })
     })
   })
+
+  describe('Backward-compatible timeframe and toolbar toggle extensions', () => {
+    const longRangeSeries: ChartSeries[] = [
+      {
+        id: 1013,
+        title: 'Cuenta corriente cambiaria',
+        unit: 'M USD',
+        data: [
+          { fecha: '2022-03-01', valor: 100 },
+          { fecha: '2023-03-01', valor: 200 },
+          { fecha: '2024-03-01', valor: 300 },
+          { fecha: '2025-03-01', valor: 400 },
+          { fecha: '2026-03-01', valor: 500 },
+        ],
+        axis: 'left',
+        color: '#10b981',
+      },
+    ]
+
+    it('preserves default timeframe pills and toolbar toggles when optional props are omitted', () => {
+      render(
+        <MacroChart
+          series={longRangeSeries}
+          timeframe="1Y"
+          onTimeframeChange={vi.fn()}
+          cpiData={mockCpiData}
+        />
+      )
+
+      expect(screen.getByRole('button', { name: '1M' })).toBeDefined()
+      expect(screen.getByRole('button', { name: '3M' })).toBeDefined()
+      expect(screen.getByRole('button', { name: '6M' })).toBeDefined()
+      expect(screen.getByRole('button', { name: '1Y' })).toBeDefined()
+      expect(screen.getByRole('button', { name: '5Y' })).toBeDefined()
+      expect(screen.getByRole('button', { name: 'Max' })).toBeDefined()
+      expect(screen.getByRole('button', { name: 'Personalizado' })).toBeDefined()
+      expect(screen.queryByRole('button', { name: '2Y' })).toBeNull()
+
+      expect(screen.getByTestId('toggle-nominal')).toBeDefined()
+      expect(screen.getByTestId('toggle-real')).toBeDefined()
+      expect(screen.getByTestId('scale-level')).toBeDefined()
+      expect(screen.getByTestId('scale-base100')).toBeDefined()
+    })
+
+    it('filters observations to the last 2 years when timeframe is 2Y', async () => {
+      let generatedBlob: Blob | null = null
+      const createUrlSpy = vi.spyOn(window.URL, 'createObjectURL').mockImplementation((blob: any) => {
+        generatedBlob = blob
+        return 'blob:fake-url'
+      })
+      const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+      render(
+        <MacroChart
+          series={longRangeSeries}
+          timeframe="2Y"
+          onTimeframeChange={vi.fn()}
+          availableTimeframes={['1Y', '2Y', '5Y', 'Max']}
+          showDeflationToggle={false}
+          showBase100Toggle={false}
+        />
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: /CSV\/Excel/i }))
+
+      expect(generatedBlob).not.toBeNull()
+      const text = await new Promise<string>((resolve) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result as string)
+        reader.readAsText(generatedBlob as unknown as Blob)
+      })
+
+      expect(text).not.toContain('2022-03-01')
+      expect(text).not.toContain('2023-03-01')
+      expect(text).toContain('2024-03-01')
+      expect(text).toContain('2025-03-01')
+      expect(text).toContain('2026-03-01')
+
+      createUrlSpy.mockRestore()
+      clickSpy.mockRestore()
+    })
+
+    it('renders only specified availableTimeframes and hides Personalizado when Custom is omitted', () => {
+      const onTimeframeChange = vi.fn()
+      render(
+        <MacroChart
+          series={longRangeSeries}
+          timeframe="1Y"
+          onTimeframeChange={onTimeframeChange}
+          availableTimeframes={['1Y', '2Y', '5Y', 'Max']}
+          cpiData={mockCpiData}
+        />
+      )
+
+      expect(screen.getByRole('button', { name: '1Y' })).toBeDefined()
+      expect(screen.getByRole('button', { name: '2Y' })).toBeDefined()
+      expect(screen.getByRole('button', { name: '5Y' })).toBeDefined()
+      expect(screen.getByRole('button', { name: 'Max' })).toBeDefined()
+      expect(screen.queryByRole('button', { name: '1M' })).toBeNull()
+      expect(screen.queryByRole('button', { name: '3M' })).toBeNull()
+      expect(screen.queryByRole('button', { name: '6M' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Personalizado' })).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: '2Y' }))
+      expect(onTimeframeChange).toHaveBeenCalledWith('2Y')
+    })
+
+    it('renders Personalizado when Custom is included in availableTimeframes', () => {
+      render(
+        <MacroChart
+          series={longRangeSeries}
+          timeframe="2Y"
+          onTimeframeChange={vi.fn()}
+          availableTimeframes={['1Y', '2Y', 'Custom']}
+          cpiData={mockCpiData}
+        />
+      )
+
+      expect(screen.getByRole('button', { name: '1Y' })).toBeDefined()
+      expect(screen.getByRole('button', { name: '2Y' })).toBeDefined()
+      expect(screen.getByRole('button', { name: 'Personalizado' })).toBeDefined()
+      expect(screen.queryByRole('button', { name: '5Y' })).toBeNull()
+    })
+
+    it('hides deflation toggle, disables inflation deflation, and skips CPI fetch when showDeflationToggle is false', () => {
+      const fetchSpy = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve(mockCpiData),
+      })
+      vi.stubGlobal('fetch', fetchSpy)
+
+      const arsSeries: ChartSeries[] = [
+        {
+          id: 15,
+          title: 'Base monetaria total',
+          unit: 'ARS M',
+          data: [
+            { fecha: '2026-06-15', valor: 1000 },
+            { fecha: '2026-08-15', valor: 1200 },
+          ],
+          axis: 'left',
+          color: '#3b82f6',
+        },
+      ]
+
+      render(
+        <MacroChart
+          series={arsSeries}
+          timeframe="1Y"
+          onTimeframeChange={vi.fn()}
+          isRealMode={true}
+          showDeflationToggle={false}
+        />
+      )
+
+      expect(screen.queryByTestId('toggle-nominal')).toBeNull()
+      expect(screen.queryByTestId('toggle-real')).toBeNull()
+      expect(screen.queryByTestId('real-mode-badge')).toBeNull()
+      expect(fetchSpy).not.toHaveBeenCalled()
+    })
+
+    it('hides Base 100 toggle and disables rebasing even when isBase100 is true if showBase100Toggle is false', async () => {
+      let generatedBlob: Blob | null = null
+      let downloadedFilename = ''
+
+      const createUrlSpy = vi.spyOn(window.URL, 'createObjectURL').mockImplementation((blob: any) => {
+        generatedBlob = blob
+        return 'blob:fake-url'
+      })
+      const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        downloadedFilename = this.download
+      })
+
+      render(
+        <MacroChart
+          series={longRangeSeries}
+          timeframe="Max"
+          onTimeframeChange={vi.fn()}
+          isBase100={true}
+          showBase100Toggle={false}
+          cpiData={mockCpiData}
+        />
+      )
+
+      expect(screen.queryByTestId('scale-level')).toBeNull()
+      expect(screen.queryByTestId('scale-base100')).toBeNull()
+      expect(screen.queryByTestId('base-100-badge')).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: /CSV\/Excel/i }))
+
+      expect(downloadedFilename).not.toContain('_base100')
+      expect(generatedBlob).not.toBeNull()
+      const text = await new Promise<string>((resolve) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result as string)
+        reader.readAsText(generatedBlob as unknown as Blob)
+      })
+      expect(text).not.toContain('base 100')
+      expect(text).toContain('500')
+
+      createUrlSpy.mockRestore()
+      clickSpy.mockRestore()
+    })
+  })
 })
