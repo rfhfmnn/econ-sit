@@ -153,3 +153,135 @@ def test_get_indec_inflation_caching_and_fallback(test_db):
     assert len(cached_data) == len(data)
     client.close()
 
+
+def _build_sample_bcra_xlsx_bytes() -> bytes:
+    """Create a minimal in-memory BCRA REM Excel workbook matching the official two-sheet layout."""
+    import io
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+
+    # Sheet 1: Cuadros de resultados (Mediana before Promedio)
+    ws_all = wb.active
+    ws_all.title = "Cuadros de resultados"
+    ws_all.append([None, "Relevamiento de Expectativas de Mercado (REM) - BCRA - Noviembre 2026"])
+    ws_all.append([None, "Precios minoristas (IPC nivel general-Nacional; INDEC)"])
+    ws_all.append([
+        None, "Período", "Referencia", "Mediana", "Promedio", "Desvío",
+        "Máximo", "Mínimo", "Percentil 90", "Percentil 75", "Percentil 25", "Percentil 10",
+        "Cantidad de participantes",
+    ])
+    ws_all.append([
+        None, datetime(2026, 11, 30), "var. % mensual", 1.8, 1.82, 0.15,
+        2.2, 1.24, 1.95, 1.9, 1.78, 1.7, 45,
+    ])
+    ws_all.append([
+        None, "próx. 12 meses", "var. % i.a.; nov-27", 23.5, 23.6, 2.74,
+        30.79, 18.33, 26.7, 25.0, 21.4, 20.6, 41,
+    ])
+    ws_all.append([
+        None, "2026", "var. % i.a.; dic-26", 31.08, 31.09, 0.4,
+        31.81, 29.57, 31.53, 31.3, 31.0, 30.79, 45,
+    ])
+    ws_all.append([None, "Fuente: REM - BCRA (nov-26)"])
+
+    # Sheet 2: Resultados TOP 10 (Promedio before Mediana — swapped just like official BCRA files)
+    ws_top = wb.create_sheet("Resultados TOP 10")
+    ws_top.append([None, "Relevamiento de Expectativas de Mercado (REM) Top 10 - BCRA - Noviembre 2026"])
+    ws_top.append([None, "Precios minoristas (IPC nivel general-Nacional; INDEC)"])
+    ws_top.append([
+        None, "Período", "Referencia", "Promedio", "Mediana", "Desvío",
+        "Máximo", "Mínimo", "Percentil 90", "Percentil 75", "Percentil 25", "Percentil 10",
+        "Cantidad de participantes",
+    ])
+    ws_top.append([
+        None, datetime(2026, 11, 30), "var. % mensual", 1.83, 1.8, 0.15,
+        2.2, 1.7, 1.93, 1.89, 1.72, 1.7, 10,
+    ])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_parse_bcra_rem_xlsx_handles_both_sheets_and_swapped_columns():
+    """Verify official BCRA XLSX parser maps swapped Promedio/Mediana columns and all period types."""
+    xlsx_bytes = _build_sample_bcra_xlsx_bytes()
+    records = REMClient.parse_bcra_rem_xlsx(
+        xlsx_bytes,
+        period="2026-11",
+        xlsx_url="https://www.bcra.gob.ar/example/2026-11.xlsx",
+    )
+
+    assert len(records) == 4
+    todos_nov = next(r for r in records if r["muestra"] == "todos" and r["periodoTipo"] == "mensual")
+    assert todos_nov["informe"] == "2026-11"
+    assert todos_nov["fecha"] == "2026-11-01"
+    assert todos_nov["periodo"] == "Nov-26"
+    assert todos_nov["mediana"] == 1.8
+    assert todos_nov["promedio"] == 1.82
+    assert todos_nov["participantes"] == 45
+    assert todos_nov["minimo"] <= todos_nov["percentil10"] <= todos_nov["percentil25"] <= todos_nov["mediana"] <= todos_nov["percentil75"] <= todos_nov["percentil90"] <= todos_nov["maximo"]
+
+    top10_nov = next(r for r in records if r["muestra"] == "top_10" and r["periodoTipo"] == "mensual")
+    # Promedio (1.83) and Mediana (1.8) must NOT be swapped
+    assert top10_nov["mediana"] == 1.8
+    assert top10_nov["promedio"] == 1.83
+    assert top10_nov["participantes"] == 10
+
+    period_types = {r["periodoTipo"] for r in records}
+    assert {"mensual", "proximos_12_meses", "anual"}.issubset(period_types)
+
+
+def test_bcra_fallback_discovers_newer_report_and_invalidates_stale_ultimo(test_db, monkeypatch):
+    """When ArgentinaDatos stops at 2026-10 but BCRA publishes 2026-11, client discovers and loads 2026-11."""
+    import httpx
+
+    xlsx_bytes = _build_sample_bcra_xlsx_bytes()
+    client = REMClient(force_mock=False, enable_bcra_fallback=True, cache_ttl_seconds=86400)
+
+    # Seed SQLite with a fresh-timestamped but outdated 'ultimo' pointing to 2026-10
+    stale_ultimo = RemReport(
+        period="ultimo",
+        raw_payload=[{"informe": "2026-10", "fecha": "2026-10-01", "muestra": "todos", "indicador": "OLD", "mediana": 2.1}],
+        cached_at=datetime.utcnow(),
+    )
+    test_db.add(stale_ultimo)
+    test_db.commit()
+
+    def fake_ad_get(url, *args, **kwargs):
+        req = httpx.Request("GET", url)
+        if url.endswith("/rem"):
+            return httpx.Response(200, json=["/finanzas/rem/ultimo", "/finanzas/rem/2026/10", "/finanzas/rem/2026/09"], request=req)
+        return httpx.Response(404, json={"detail": "Not found"}, request=req)
+
+    def fake_bcra_head(url, *args, **kwargs):
+        req = httpx.Request("HEAD", url)
+        if "2026-11.xlsx" in url:
+            return httpx.Response(200, request=req)
+        return httpx.Response(404, request=req)
+
+    def fake_bcra_get(url, *args, **kwargs):
+        req = httpx.Request("GET", url)
+        if "2026-11.xlsx" in url:
+            return httpx.Response(200, content=xlsx_bytes, request=req)
+        return httpx.Response(404, request=req)
+
+    monkeypatch.setattr(client.client, "get", fake_ad_get)
+    monkeypatch.setattr(client.bcra_client, "head", fake_bcra_head)
+    monkeypatch.setattr(client.bcra_client, "get", fake_bcra_get)
+
+    reports = client.get_available_reports(refresh=True)
+    assert reports[0] == "2026-11"
+    assert "2026-10" in reports
+
+    latest = client.get_report("ultimo", db=test_db)
+    assert len(latest) == 4
+    assert latest[0]["informe"] == "2026-11"
+
+    # Verify both 'ultimo' and '2026-11' were persisted in SQLite cache
+    assert test_db.query(RemReport).filter(RemReport.period == "ultimo").first().raw_payload[0]["informe"] == "2026-11"
+    assert test_db.query(RemReport).filter(RemReport.period == "2026-11").first().raw_payload[0]["informe"] == "2026-11"
+
+    client.close()
+
