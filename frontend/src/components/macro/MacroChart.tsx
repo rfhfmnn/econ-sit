@@ -33,7 +33,7 @@ import {
 } from '../../utils/indexer'
 import { api } from '../../services/api'
 
-export type Timeframe = '1M' | '3M' | '6M' | '1Y' | '5Y' | 'Max' | 'Custom'
+export type Timeframe = '1M' | '3M' | '6M' | '1Y' | '2Y' | '5Y' | 'Max' | 'Custom'
 export type { Periodicity }
 
 export interface ChartSeries {
@@ -67,6 +67,9 @@ export interface MacroChartProps {
   onBase100Change?: (base100: boolean) => void
   customBaseDate?: string
   onCustomBaseDateChange?: (baseDate: string) => void
+  availableTimeframes?: Timeframe[]
+  showDeflationToggle?: boolean
+  showBase100Toggle?: boolean
 }
 
 const TIMEFRAMES: Timeframe[] = ['1M', '3M', '6M', '1Y', '5Y', 'Max']
@@ -92,6 +95,9 @@ export const MacroChart: React.FC<MacroChartProps> = ({
   onBase100Change,
   customBaseDate: propCustomBaseDate,
   onCustomBaseDateChange,
+  availableTimeframes,
+  showDeflationToggle = true,
+  showBase100Toggle = true,
 }) => {
   const { theme } = useTheme()
   const isDark = theme === 'dark'
@@ -118,7 +124,8 @@ export const MacroChart: React.FC<MacroChartProps> = ({
 
   // Base 100 scale state (Nivel vs Base 100)
   const [internalBase100, setInternalBase100] = useState<boolean>(false)
-  const isBase100 = propIsBase100 !== undefined ? propIsBase100 : internalBase100
+  const isBase100 =
+    showBase100Toggle && (propIsBase100 !== undefined ? propIsBase100 : internalBase100)
   const setIsBase100 = (val: boolean) => {
     setInternalBase100(val)
     if (onBase100Change) onBase100Change(val)
@@ -137,6 +144,7 @@ export const MacroChart: React.FC<MacroChartProps> = ({
   const activeCpiData = propCpiData || internalCpiData
 
   useEffect(() => {
+    if (!showDeflationToggle) return
     if (!propCpiData || propCpiData.length === 0) {
       let isMounted = true
       api.getMacroCpi()
@@ -152,7 +160,7 @@ export const MacroChart: React.FC<MacroChartProps> = ({
         isMounted = false
       }
     }
-  }, [propCpiData])
+  }, [propCpiData, showDeflationToggle])
 
   const startDate = propStartDate !== undefined ? propStartDate : internalStartDate
   const endDate = propEndDate !== undefined ? propEndDate : internalEndDate
@@ -237,7 +245,15 @@ export const MacroChart: React.FC<MacroChartProps> = ({
     return buildDeflatorModel(activeCpiData)
   }, [activeCpiData])
 
-  const activeReal = isRealMode && hasEligibleSeries && deflator.hasCpiData
+  const activeReal = showDeflationToggle && isRealMode && hasEligibleSeries && deflator.hasCpiData
+
+  const hasCustomTimeframeList = Boolean(availableTimeframes && availableTimeframes.length > 0)
+  const visiblePresetTimeframes: Timeframe[] = hasCustomTimeframeList
+    ? availableTimeframes!.filter((tf) => tf !== 'Custom')
+    : TIMEFRAMES
+  const showCustomTimeframeButton = hasCustomTimeframeList
+    ? availableTimeframes!.includes('Custom')
+    : true
 
   // Effective series reflecting (pesos constantes) unit annotation when deflated
   const effectiveSeries = useMemo<ChartSeries[]>(() => {
@@ -326,6 +342,7 @@ export const MacroChart: React.FC<MacroChartProps> = ({
       else if (timeframe === '3M') cutoff.setMonth(latest.getMonth() - 3)
       else if (timeframe === '6M') cutoff.setMonth(latest.getMonth() - 6)
       else if (timeframe === '1Y') cutoff.setFullYear(latest.getFullYear() - 1)
+      else if (timeframe === '2Y') cutoff.setFullYear(latest.getFullYear() - 2)
       else if (timeframe === '5Y') cutoff.setFullYear(latest.getFullYear() - 5)
 
       const cutoffStr = cutoff.toISOString().split('T')[0]
@@ -897,88 +914,92 @@ export const MacroChart: React.FC<MacroChartProps> = ({
           </div>
 
           {/* Nominal / Real (IPC) Segmented Toggle */}
-          <div
-            className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 p-0.5"
-            role="group"
-            aria-label="Ajuste por inflación"
-          >
-            <button
-              type="button"
-              data-testid="toggle-nominal"
-              onClick={() => setIsRealMode(false)}
-              className={`px-2.5 py-1 text-xs font-sans rounded transition-colors cursor-pointer ${
-                !isRealMode
-                  ? 'bg-blue-600 text-white font-medium shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-900'
-              }`}
-            >
-              Nominal
-            </button>
+          {showDeflationToggle && (
             <div
-              className="inline-block"
-              title={
-                !hasEligibleSeries
-                  ? 'Ajuste no aplicable: las series seleccionadas ya están expresadas en moneda extranjera o porcentaje.'
-                  : `Deflactar a precios constantes de ${deflator.baseMonthFormatted || 'último mes'} usando IPC INDEC`
-              }
+              className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 p-0.5"
+              role="group"
+              aria-label="Ajuste por inflación"
             >
               <button
                 type="button"
-                data-testid="toggle-real"
-                disabled={!hasEligibleSeries}
-                onClick={() => {
-                  if (hasEligibleSeries) {
-                    setIsRealMode(true)
-                  }
-                }}
-                className={`px-2.5 py-1 text-xs font-sans rounded transition-colors ${
-                  !hasEligibleSeries
-                    ? 'opacity-40 cursor-not-allowed text-slate-400 dark:text-slate-600'
-                    : isRealMode
-                    ? 'bg-blue-600 text-white font-medium shadow-sm cursor-pointer'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-900 cursor-pointer'
+                data-testid="toggle-nominal"
+                onClick={() => setIsRealMode(false)}
+                className={`px-2.5 py-1 text-xs font-sans rounded transition-colors cursor-pointer ${
+                  !isRealMode
+                    ? 'bg-blue-600 text-white font-medium shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-900'
                 }`}
               >
-                Real (IPC)
+                Nominal
               </button>
+              <div
+                className="inline-block"
+                title={
+                  !hasEligibleSeries
+                    ? 'Ajuste no aplicable: las series seleccionadas ya están expresadas en moneda extranjera o porcentaje.'
+                    : `Deflactar a precios constantes de ${deflator.baseMonthFormatted || 'último mes'} usando IPC INDEC`
+                }
+              >
+                <button
+                  type="button"
+                  data-testid="toggle-real"
+                  disabled={!hasEligibleSeries}
+                  onClick={() => {
+                    if (hasEligibleSeries) {
+                      setIsRealMode(true)
+                    }
+                  }}
+                  className={`px-2.5 py-1 text-xs font-sans rounded transition-colors ${
+                    !hasEligibleSeries
+                      ? 'opacity-40 cursor-not-allowed text-slate-400 dark:text-slate-600'
+                      : isRealMode
+                      ? 'bg-blue-600 text-white font-medium shadow-sm cursor-pointer'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-900 cursor-pointer'
+                  }`}
+                >
+                  Real (IPC)
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Scale Segmented Control: Nivel vs Base 100 */}
-          <div
-            className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 p-0.5"
-            role="group"
-            aria-label="Escala de visualización"
-          >
-            <button
-              type="button"
-              data-testid="scale-level"
-              onClick={() => setIsBase100(false)}
-              className={`px-2.5 py-1 text-xs font-sans rounded transition-colors cursor-pointer ${
-                !isBase100
-                  ? 'bg-blue-600 text-white font-medium shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-900'
-              }`}
+          {showBase100Toggle && (
+            <div
+              className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 p-0.5"
+              role="group"
+              aria-label="Escala de visualización"
             >
-              Nivel
-            </button>
-            <button
-              type="button"
-              data-testid="scale-base100"
-              onClick={() => setIsBase100(true)}
-              className={`px-2.5 py-1 text-xs font-sans rounded transition-colors cursor-pointer ${
-                isBase100
-                  ? 'bg-blue-600 text-white font-medium shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-900'
-              }`}
-            >
-              Base 100
-            </button>
-          </div>
+              <button
+                type="button"
+                data-testid="scale-level"
+                onClick={() => setIsBase100(false)}
+                className={`px-2.5 py-1 text-xs font-sans rounded transition-colors cursor-pointer ${
+                  !isBase100
+                    ? 'bg-blue-600 text-white font-medium shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-900'
+                }`}
+              >
+                Nivel
+              </button>
+              <button
+                type="button"
+                data-testid="scale-base100"
+                onClick={() => setIsBase100(true)}
+                className={`px-2.5 py-1 text-xs font-sans rounded transition-colors cursor-pointer ${
+                  isBase100
+                    ? 'bg-blue-600 text-white font-medium shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-900'
+                }`}
+              >
+                Base 100
+              </button>
+            </div>
+          )}
 
           {/* Timeframe pill switcher with Personalizado & Export actions */}
           <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 p-0.5 flex-wrap">
-            {TIMEFRAMES.map((tf) => (
+            {visiblePresetTimeframes.map((tf) => (
               <button
                 key={tf}
                 onClick={() => {
@@ -994,22 +1015,24 @@ export const MacroChart: React.FC<MacroChartProps> = ({
                 {tf}
               </button>
             ))}
-            <button
-              onClick={() => {
-                const next = !showCustomPicker
-                setShowCustomPicker(next)
-                if (next) onTimeframeChange('Custom')
-              }}
-              className={`px-2.5 py-1 text-xs font-sans rounded transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
-                timeframe === 'Custom' || showCustomPicker
-                  ? 'bg-blue-600 text-white font-medium shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-900'
-              }`}
-              title="Seleccionar rango de fechas específico"
-            >
-              <Calendar className="w-3 h-3" />
-              <span>Personalizado</span>
-            </button>
+            {showCustomTimeframeButton && (
+              <button
+                onClick={() => {
+                  const next = !showCustomPicker
+                  setShowCustomPicker(next)
+                  if (next) onTimeframeChange('Custom')
+                }}
+                className={`px-2.5 py-1 text-xs font-sans rounded transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                  timeframe === 'Custom' || showCustomPicker
+                    ? 'bg-blue-600 text-white font-medium shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-900'
+                }`}
+                title="Seleccionar rango de fechas específico"
+              >
+                <Calendar className="w-3 h-3" />
+                <span>Personalizado</span>
+              </button>
+            )}
           </div>
 
           {/* Export buttons: PNG and CSV/Excel */}
@@ -1039,7 +1062,7 @@ export const MacroChart: React.FC<MacroChartProps> = ({
       </div>
 
       {/* Expandable Custom Date Range Selector Toolbar */}
-      {(showCustomPicker || timeframe === 'Custom') && (
+      {showCustomTimeframeButton && (showCustomPicker || timeframe === 'Custom') && (
         <div className="mb-4 p-3 rounded-lg bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2 font-sans tabular-nums">

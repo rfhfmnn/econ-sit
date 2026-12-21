@@ -3,6 +3,11 @@
  */
 
 import type {
+  BalanceCatalogResponse,
+  BalanceDataset,
+  BalanceSeriesResponse,
+  BalanceSnapshotResponse,
+  BalanceSummaryResponse,
   BatchPortfolioResponse,
   CpiPoint,
   DebtorReport,
@@ -375,5 +380,56 @@ export const api = {
       throw new Error(`Failed to generate Workbench Excel export: ${response.statusText}`)
     }
     return response.blob()
+  },
+
+  // -------------------------------------------------------------
+  // Balance Cambiario (BCRA indicadorescambiarios/v1) Endpoints
+  // -------------------------------------------------------------
+  getBalanceSummary: (forceRefresh: boolean = false): Promise<BalanceSummaryResponse> => {
+    const qs = forceRefresh ? '?force_refresh=true' : ''
+    return request<BalanceSummaryResponse>(`/macro/balance-cambiario/summary${qs}`)
+  },
+
+  getBalanceCatalog: (forceRefresh: boolean = false): Promise<BalanceCatalogResponse> => {
+    const qs = forceRefresh ? '?force_refresh=true' : ''
+    return request<BalanceCatalogResponse>(`/macro/balance-cambiario/catalog${qs}`)
+  },
+
+  getBalanceSnapshot: (
+    dataset: BalanceDataset,
+    periodo: string,
+    codigoSector?: number | null,
+    forceRefresh: boolean = false
+  ): Promise<BalanceSnapshotResponse> => {
+    const params = new URLSearchParams()
+    params.append('dataset', dataset)
+    params.append('periodo', periodo)
+    if (codigoSector !== undefined && codigoSector !== null) {
+      params.append('codigo_sector', String(codigoSector))
+    }
+    if (forceRefresh) {
+      params.append('force_refresh', 'true')
+    }
+    return request<BalanceSnapshotResponse>(`/macro/balance-cambiario/snapshot?${params.toString()}`)
+  },
+
+  getBalanceSeries: (
+    dataset: BalanceDataset,
+    codigoConcepto: number,
+    codigoSector?: number | null,
+    months: number = 24,
+    forceRefresh: boolean = false
+  ): Promise<BalanceSeriesResponse> => {
+    const params = new URLSearchParams()
+    params.append('dataset', dataset)
+    params.append('codigo_concepto', String(codigoConcepto))
+    if (codigoSector !== undefined && codigoSector !== null) {
+      params.append('codigo_sector', String(codigoSector))
+    }
+    params.append('months', String(months))
+    if (forceRefresh) {
+      params.append('force_refresh', 'true')
+    }
+    return request<BalanceSeriesResponse>(`/macro/balance-cambiario/series?${params.toString()}`)
   },
 }

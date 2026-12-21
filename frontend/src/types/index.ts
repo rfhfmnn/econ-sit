@@ -506,4 +506,78 @@ export interface WorkbenchSeriesStats {
   unit?: string
 }
 
+// -------------------------------------------------------------
+// Balance Cambiario (BCRA indicadorescambiarios/v1) Interfaces
+// -------------------------------------------------------------
+
+export type BalanceDataset = 'balance' | 'mercado' | 'sectores'
+
+export interface BalanceNode {
+  codigo: number
+  descripcion: string
+  monto: number
+  sector?: number
+  hijos: BalanceNode[]
+}
+
+export interface BalanceConceptItem {
+  codigo: number
+  descripcion: string
+}
+
+export interface BalanceSectorItem {
+  codigo: number
+  descripcion: string
+}
+
+export interface BalanceKpiItem {
+  codigo: number
+  dataset: BalanceDataset
+  descripcion: string
+  valor: number | null
+  delta_mom: number | null
+  delta_yoy: number | null
+  sparkline: MacroSeriesPoint[]
+}
+
+export interface BalanceSummaryResponse {
+  periodo: string
+  unit: string
+  is_partial: boolean
+  is_mock: boolean
+  missing_periodos: string[]
+  kpis: BalanceKpiItem[]
+}
+
+export interface BalanceCatalogResponse {
+  conceptos: Record<BalanceDataset, BalanceConceptItem[]>
+  sectores: BalanceSectorItem[]
+  official_sector_names_available: boolean
+  is_mock: boolean
+}
+
+export interface BalanceSnapshotResponse {
+  dataset: BalanceDataset
+  periodo: string
+  codigo_sector: number | null
+  rubros: BalanceNode[]
+  available_sectores: BalanceSectorItem[]
+  is_mock: boolean
+  is_partial: boolean
+  is_empty: boolean
+}
+
+export interface BalanceSeriesResponse {
+  dataset: BalanceDataset
+  codigo_concepto: number
+  descripcion: string
+  codigo_sector: number | null
+  unit: string
+  is_partial: boolean
+  is_mock: boolean
+  missing_periodos: string[]
+  points: MacroSeriesPoint[]
+}
+
+
 

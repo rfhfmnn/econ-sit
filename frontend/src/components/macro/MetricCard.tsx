@@ -13,9 +13,20 @@ export interface MetricCardProps {
   }
   momDelta?: number
   yoyDelta?: number
+  deltaFormat?: 'percent' | 'usd_millions'
   recentPoints?: number[]
   active?: boolean
   onClick?: () => void
+}
+
+const formatUsdMillionsDelta = (delta: number): string => {
+  const normalized = Math.abs(delta) < 0.05 ? 0 : delta
+  const sign = normalized >= 0 ? '+' : '-'
+  const absFormatted = Math.abs(normalized).toLocaleString('es-AR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })
+  return `${sign}${absFormatted} M USD`
 }
 
 const Sparkline: React.FC<{ points: number[]; isPositive: boolean; active: boolean }> = ({
@@ -64,6 +75,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   trend,
   momDelta,
   yoyDelta,
+  deltaFormat = 'percent',
   recentPoints,
   active = false,
   onClick,
@@ -73,12 +85,19 @@ export const MetricCard: React.FC<MetricCardProps> = ({
 
   // Inflation metrics are already rates of variation, so omit MoM and YoY
   const isInflation = isInflationMetric(undefined, title)
-  const effectiveMomDelta = isInflation ? undefined : momDelta
-  const effectiveYoyDelta = isInflation ? undefined : yoyDelta
+  const effectiveMomDelta =
+    isInflation || momDelta === undefined || Number.isNaN(momDelta) ? undefined : momDelta
+  const effectiveYoyDelta =
+    isInflation || yoyDelta === undefined || Number.isNaN(yoyDelta) ? undefined : yoyDelta
+
+  const normalizedMomForSign =
+    effectiveMomDelta !== undefined && deltaFormat === 'usd_millions' && Math.abs(effectiveMomDelta) < 0.05
+      ? 0
+      : effectiveMomDelta
 
   const isPositiveTrend =
-    effectiveMomDelta !== undefined
-      ? effectiveMomDelta >= 0
+    normalizedMomForSign !== undefined
+      ? normalizedMomForSign >= 0
       : trend?.isPositive ??
         (recentPoints && recentPoints.length >= 2
           ? recentPoints[recentPoints.length - 1] >= recentPoints[0]
@@ -129,12 +148,18 @@ export const MetricCard: React.FC<MetricCardProps> = ({
           <div className="flex items-center gap-2">
             {effectiveMomDelta !== undefined ? (
               <span
-                className={`flex items-center gap-0.5 font-semibold ${
-                  effectiveMomDelta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                className={`flex items-center gap-0.5 font-semibold tabular-nums ${
+                  (normalizedMomForSign ?? effectiveMomDelta) >= 0
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
                 }`}
               >
-                <span>{effectiveMomDelta >= 0 ? '↑' : '↓'}</span>
-                <span>{Math.abs(effectiveMomDelta).toFixed(1)}% MoM</span>
+                <span>{(normalizedMomForSign ?? effectiveMomDelta) >= 0 ? '↑' : '↓'}</span>
+                <span>
+                  {deltaFormat === 'usd_millions'
+                    ? `${formatUsdMillionsDelta(effectiveMomDelta)} MoM`
+                    : `${Math.abs(effectiveMomDelta).toFixed(1)}% MoM`}
+                </span>
               </span>
             ) : trend ? (
               <span className={trend.isPositive ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'}>
@@ -143,8 +168,10 @@ export const MetricCard: React.FC<MetricCardProps> = ({
             ) : null}
 
             {effectiveYoyDelta !== undefined && (
-              <span className="text-slate-500 dark:text-slate-400 text-[10px]" title="Variación interanual (YoY)">
-                ({effectiveYoyDelta >= 0 ? '+' : ''}{effectiveYoyDelta.toFixed(1)}% YoY)
+              <span className="text-slate-500 dark:text-slate-400 text-[10px] tabular-nums" title="Variación interanual (YoY)">
+                {deltaFormat === 'usd_millions'
+                  ? `(${formatUsdMillionsDelta(effectiveYoyDelta)} YoY)`
+                  : `(${effectiveYoyDelta >= 0 ? '+' : ''}${effectiveYoyDelta.toFixed(1)}% YoY)`}
               </span>
             )}
           </div>
