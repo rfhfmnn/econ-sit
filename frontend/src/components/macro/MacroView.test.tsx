@@ -10,6 +10,92 @@ describe('MacroView Components', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((url: string) => {
+        if (url.includes('/macro/balance-cambiario/summary')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                periodo: '202601',
+                unit: 'M USD',
+                is_partial: false,
+                is_mock: false,
+                missing_periodos: [],
+                kpis: [
+                  {
+                    codigo: 1013,
+                    dataset: 'balance',
+                    descripcion: 'Cuenta corriente cambiaria',
+                    valor: 1250.5,
+                    delta_mom: 240.5,
+                    delta_yoy: -310.2,
+                    sparkline: [
+                      { fecha: '2025-12-01', valor: 1010 },
+                      { fecha: '2026-01-01', valor: 1250.5 },
+                    ],
+                  },
+                ],
+              }),
+          })
+        }
+        if (url.includes('/macro/balance-cambiario/catalog')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                conceptos: {
+                  balance: [{ codigo: 1013, descripcion: 'Cuenta corriente cambiaria' }],
+                  mercado: [],
+                  sectores: [],
+                },
+                sectores: [{ codigo: 0, descripcion: 'Total sectores' }],
+                official_sector_names_available: true,
+                is_mock: false,
+              }),
+          })
+        }
+        if (url.includes('/macro/balance-cambiario/snapshot')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                dataset: 'balance',
+                periodo: '202601',
+                codigo_sector: null,
+                rubros: [
+                  {
+                    codigo: 1013,
+                    descripcion: 'Cuenta corriente cambiaria',
+                    monto: 1250.5,
+                    hijos: [],
+                  },
+                ],
+                available_sectores: [],
+                is_mock: false,
+                is_partial: false,
+                is_empty: false,
+              }),
+          })
+        }
+        if (url.includes('/macro/balance-cambiario/series')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                dataset: 'balance',
+                codigo_concepto: 1013,
+                descripcion: 'Cuenta corriente cambiaria',
+                codigo_sector: null,
+                unit: 'M USD',
+                is_partial: false,
+                is_mock: false,
+                missing_periodos: [],
+                points: [
+                  { fecha: '2025-12-01', valor: 1010 },
+                  { fecha: '2026-01-01', valor: 1250.5 },
+                ],
+              }),
+          })
+        }
         if (url.includes('/macro/indec/summary')) {
           return Promise.resolve({
             ok: true,
@@ -449,12 +535,13 @@ describe('MacroView Components', () => {
     })
   })
 
-  it('switches between bcra_fx, rem, and indec sub-tabs', async () => {
+  it('switches between bcra_fx, rem, indec, and balance_cambiario sub-tabs', async () => {
     render(<MacroView />)
     await waitFor(() => {
       expect(screen.getByTestId('macro-subtab-bcra')).toBeDefined()
       expect(screen.getByTestId('macro-subtab-rem')).toBeDefined()
       expect(screen.getByTestId('macro-subtab-indec')).toBeDefined()
+      expect(screen.getByTestId('macro-subtab-balance')).toBeDefined()
     })
 
     // Click INDEC sub-tab
@@ -463,6 +550,14 @@ describe('MacroView Components', () => {
       expect(screen.getByText('Estadísticas oficiales INDEC (economía real)')).toBeDefined()
       expect(screen.getByText('Variables INDEC (economía real)')).toBeDefined()
     })
+
+    // Click Balance cambiario sub-tab
+    fireEvent.click(screen.getByTestId('macro-subtab-balance'))
+    await waitFor(() => {
+      expect(screen.getByTestId('balance-cambiario-view')).toBeDefined()
+      expect(screen.getByText('Balance cambiario y mercado de cambios (BCRA)')).toBeDefined()
+    })
+    expect(screen.queryByTestId('macro-refresh-button')).toBeNull()
 
     // Click BCRA sub-tab back
     fireEvent.click(screen.getByTestId('macro-subtab-bcra'))
