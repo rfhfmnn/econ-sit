@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.database import engine, init_db
+from backend.app.routes.balance_routes import router as balance_router
 from backend.app.routes.export_routes import router as export_router
 from backend.app.routes.indec_routes import router as indec_router
 from backend.app.routes.macro_routes import router as macro_router
@@ -58,6 +59,7 @@ app.add_middleware(
 )
 
 # Mount REST API routers
+app.include_router(balance_router)
 app.include_router(macro_router)
 app.include_router(indec_router)
 app.include_router(rem_router)
