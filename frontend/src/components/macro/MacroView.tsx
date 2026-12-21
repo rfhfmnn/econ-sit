@@ -14,12 +14,13 @@ import { MetricCard } from './MetricCard'
 import { VariablePicker } from './VariablePicker'
 import { RemView } from './rem/RemView'
 import { IndecView } from './indec/IndecView'
+import { BalanceCambiarioView } from './balance/BalanceCambiarioView'
 import { formatGrammaticalTitle, isInflationMetric } from '../../utils/formatters'
 
 const PRIMARY_COLORS = ['#3b82f6', '#06b6d4', '#10b981', '#38bdf8', '#14b8a6']
 const SECONDARY_COLORS = ['#8b5cf6', '#f59e0b', '#ec4899', '#a855f7', '#fb923c']
 
-export type MacroSubTab = 'bcra_fx' | 'rem' | 'indec'
+export type MacroSubTab = 'bcra_fx' | 'rem' | 'indec' | 'balance_cambiario'
 
 export const MacroView: React.FC = () => {
   const [subTab, setSubTab] = useState<MacroSubTab>('bcra_fx')
@@ -371,6 +372,17 @@ export const MacroView: React.FC = () => {
               Nuevo
             </span>
           </button>
+          <button
+            type="button"
+            data-testid="macro-subtab-balance"
+            onClick={() => setSubTab('balance_cambiario')}
+            className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all flex items-center gap-2 ${subTab === 'balance_cambiario'
+                ? 'bg-blue-600 text-white shadow-md shadow-blue-900/30'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+              }`}
+          >
+            <span>Balance cambiario</span>
+          </button>
         </div>
 
         {subTab === 'bcra_fx' && (
@@ -399,6 +411,8 @@ export const MacroView: React.FC = () => {
         <RemView />
       ) : subTab === 'indec' ? (
         <IndecView />
+      ) : subTab === 'balance_cambiario' ? (
+        <BalanceCambiarioView />
       ) : (
         <>
           {/* Top Indicators KPI Grid */}
