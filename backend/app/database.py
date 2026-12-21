@@ -12,6 +12,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     Float,
+    Index,
     Integer,
     String,
     Text,
@@ -186,6 +187,37 @@ class IndecCache(Base):
 
     __table_args__ = (
         UniqueConstraint("variable_id", "period", name="uq_indec_cache_var_period"),
+    )
+
+
+class FxBalanceSnapshot(Base):
+    """Cached monthly exchange balance snapshots from BCRA indicadorescambiarios/v1."""
+
+    __tablename__ = "fx_balance_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dataset: Mapped[str] = mapped_column(String(32), nullable=False)
+    periodo: Mapped[str] = mapped_column(String(6), nullable=False)
+    payload_json: Mapped[Any] = mapped_column(JSON, nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint("dataset", "periodo", name="uq_fx_balance_dataset_periodo"),
+        Index("ix_fx_balance_dataset_periodo", "dataset", "periodo"),
+    )
+
+
+class FxBalanceCatalog(Base):
+    """Cached concept and sector catalogs from BCRA indicadorescambiarios/v1."""
+
+    __tablename__ = "fx_balance_catalog"
+
+    catalog_type: Mapped[str] = mapped_column(String(32), primary_key=True)
+    payload_json: Mapped[Any] = mapped_column(JSON, nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
 

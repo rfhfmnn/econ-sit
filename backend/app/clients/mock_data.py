@@ -1,5 +1,6 @@
 """Synthetic fallback data and mock response generators for BCRA and financial services."""
 
+import math
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 
@@ -734,4 +735,329 @@ MOCK_INDEC_INFLATION: List[Dict[str, Any]] = [
 def get_mock_cpi() -> List[Dict[str, Any]]:
     """Return synthetic monthly INDEC CPI inflation rate points."""
     return [dict(item) for item in MOCK_INDEC_INFLATION]
+
+
+# ==============================================================================
+# BCRA indicadorescambiarios/v1 synthetic mock generators
+# ==============================================================================
+
+MOCK_BALANCE_CONCEPTOS: list[dict[str, Any]] = [
+    {"codigo": 1013, "descripcion": "Cuenta corriente cambiaria", "dataset": "balance"},
+    {"codigo": 1014, "descripcion": "Bienes", "dataset": "balance"},
+    {"codigo": 1015, "descripcion": "Cobros de exportaciones de bienes", "dataset": "balance"},
+    {"codigo": 1016, "descripcion": "Pagos de importaciones de bienes", "dataset": "balance"},
+    {"codigo": 1017, "descripcion": "Servicios", "dataset": "balance"},
+    {"codigo": 1018, "descripcion": "Ingreso primario", "dataset": "balance"},
+    {"codigo": 1019, "descripcion": "Ingreso secundario", "dataset": "balance"},
+    {"codigo": 2001, "descripcion": "Cuenta capital cambiaria", "dataset": "balance"},
+    {"codigo": 3014, "descripcion": "Cuenta financiera cambiaria", "dataset": "balance"},
+    {"codigo": 3015, "descripcion": "Inversión extranjera directa", "dataset": "balance"},
+    {"codigo": 3016, "descripcion": "Inversión de cartera", "dataset": "balance"},
+    {"codigo": 3017, "descripcion": "Préstamos financieros y títulos de deuda", "dataset": "balance"},
+    {"codigo": 3018, "descripcion": "Formación de activos externos", "dataset": "balance"},
+    {"codigo": 4002, "descripcion": "Variación de reservas por transacciones", "dataset": "balance"},
+    {"codigo": 5000, "descripcion": "Resultado mercado de cambios", "dataset": "mercado"},
+    {"codigo": 5001, "descripcion": "Operaciones de clientes con entidades", "dataset": "mercado"},
+    {"codigo": 5002, "descripcion": "Operaciones de entidades por cuenta propia", "dataset": "mercado"},
+    {"codigo": 5003, "descripcion": "Intervención del BCRA", "dataset": "mercado"},
+    {"codigo": 5000, "descripcion": "Resultado mercado de cambios", "dataset": "sectores"},
+    {"codigo": 1014, "descripcion": "Bienes", "dataset": "sectores"},
+    {"codigo": 1017, "descripcion": "Servicios", "dataset": "sectores"},
+    {"codigo": 3014, "descripcion": "Cuenta financiera cambiaria", "dataset": "sectores"},
+]
+
+MOCK_BALANCE_SECTORES_MAESTRO: list[dict[str, Any]] = [
+    {"codigo": 0, "descripcion": "Total sectores"},
+    {"codigo": 1, "descripcion": "Sector #1"},
+    {"codigo": 2, "descripcion": "Sector #2"},
+    {"codigo": 3, "descripcion": "Sector #3"},
+    {"codigo": 4, "descripcion": "Sector #4"},
+    {"codigo": 5, "descripcion": "Sector #5"},
+]
+
+
+def _parse_balance_periodo(periodo: str) -> tuple[str, int, int]:
+    """Parse YYYYMM period string into clean tag, year, and month."""
+    clean = str(periodo).replace("-", "").strip()
+    if len(clean) == 6 and clean.isdigit():
+        year = int(clean[:4])
+        month = max(1, min(12, int(clean[4:6])))
+        return f"{year:04d}{month:02d}", year, month
+    return "202601", 2026, 1
+
+
+def _filter_nodes_by_concepto(
+    nodes: list[dict[str, Any]], codigo_concepto: int | None
+) -> list[dict[str, Any]]:
+    """Filter a normalized node tree by concept code if specified."""
+    if codigo_concepto is None:
+        return nodes
+    matches: list[dict[str, Any]] = []
+
+    def _walk(items: list[dict[str, Any]]) -> None:
+        for item in items:
+            if item.get("codigo") == codigo_concepto:
+                matches.append(item)
+            elif item.get("hijos"):
+                _walk(item["hijos"])
+
+    _walk(nodes)
+    return matches
+
+
+def get_mock_balance_conceptos() -> list[dict[str, Any]]:
+    """Return synthetic concept catalog for BCRA indicadorescambiarios/v1."""
+    return [dict(item) for item in MOCK_BALANCE_CONCEPTOS]
+
+
+def get_mock_balance_sectores_maestro() -> list[dict[str, Any]]:
+    """Return synthetic sector catalog for BCRA indicadorescambiarios/v1."""
+    return [dict(item) for item in MOCK_BALANCE_SECTORES_MAESTRO]
+
+
+def get_mock_balance_snapshot(
+    periodo: str, codigo_concepto: int | None = None
+) -> dict[str, Any]:
+    """Return deterministic synthetic /balance snapshot in millions of USD."""
+    clean_periodo, year, month = _parse_balance_periodo(periodo)
+    idx = (year - 2024) * 12 + (month - 1)
+    seasonal = math.sin((month / 12.0) * 2.0 * math.pi)
+    harmonic = math.cos((idx / 7.0) * math.pi)
+
+    exports_bienes = round(6450.0 + (idx * 28.0) + (seasonal * 520.0) + (harmonic * 140.0), 2)
+    imports_bienes = round(-(4820.0 + (idx * 22.0) - (seasonal * 240.0) + (harmonic * 110.0)), 2)
+    bienes = round(exports_bienes + imports_bienes, 2)
+
+    servicios = round(-(580.0 + (seasonal * 145.0) + (idx * 4.5)), 2)
+    ingreso_primario = round(-(760.0 + (harmonic * 185.0) + ((month % 3) * 65.0)), 2)
+    ingreso_secundario = round(38.5 + (seasonal * 12.0), 2)
+    cuenta_corriente = round(bienes + servicios + ingreso_primario + ingreso_secundario, 2)
+
+    cuenta_capital = round(14.0 + (harmonic * 6.5), 2)
+
+    ied = round(165.0 + (seasonal * 45.0) + (idx * 2.2), 2)
+    cartera = round(95.0 * harmonic - 20.0, 2)
+    prestamos = round(210.0 + (idx * 6.0) - (seasonal * 80.0), 2)
+    activos_externos = round(-(280.0 + (abs(seasonal) * 120.0) + (idx * 3.0)), 2)
+    cuenta_financiera = round(ied + cartera + prestamos + activos_externos, 2)
+
+    variacion_reservas = round(cuenta_corriente + cuenta_capital + cuenta_financiera, 2)
+
+    rubros: list[dict[str, Any]] = [
+        {
+            "codigo": 1013,
+            "descripcion": "Cuenta corriente cambiaria",
+            "monto": cuenta_corriente,
+            "hijos": [
+                {
+                    "codigo": 1014,
+                    "descripcion": "Bienes",
+                    "monto": bienes,
+                    "hijos": [
+                        {
+                            "codigo": 1015,
+                            "descripcion": "Cobros de exportaciones de bienes",
+                            "monto": exports_bienes,
+                            "hijos": [],
+                        },
+                        {
+                            "codigo": 1016,
+                            "descripcion": "Pagos de importaciones de bienes",
+                            "monto": imports_bienes,
+                            "hijos": [],
+                        },
+                    ],
+                },
+                {
+                    "codigo": 1017,
+                    "descripcion": "Servicios",
+                    "monto": servicios,
+                    "hijos": [],
+                },
+                {
+                    "codigo": 1018,
+                    "descripcion": "Ingreso primario",
+                    "monto": ingreso_primario,
+                    "hijos": [],
+                },
+                {
+                    "codigo": 1019,
+                    "descripcion": "Ingreso secundario",
+                    "monto": ingreso_secundario,
+                    "hijos": [],
+                },
+            ],
+        },
+        {
+            "codigo": 2001,
+            "descripcion": "Cuenta capital cambiaria",
+            "monto": cuenta_capital,
+            "hijos": [],
+        },
+        {
+            "codigo": 3014,
+            "descripcion": "Cuenta financiera cambiaria",
+            "monto": cuenta_financiera,
+            "hijos": [
+                {
+                    "codigo": 3015,
+                    "descripcion": "Inversión extranjera directa",
+                    "monto": ied,
+                    "hijos": [],
+                },
+                {
+                    "codigo": 3016,
+                    "descripcion": "Inversión de cartera",
+                    "monto": cartera,
+                    "hijos": [],
+                },
+                {
+                    "codigo": 3017,
+                    "descripcion": "Préstamos financieros y títulos de deuda",
+                    "monto": prestamos,
+                    "hijos": [],
+                },
+                {
+                    "codigo": 3018,
+                    "descripcion": "Formación de activos externos",
+                    "monto": activos_externos,
+                    "hijos": [],
+                },
+            ],
+        },
+        {
+            "codigo": 4002,
+            "descripcion": "Variación de reservas por transacciones",
+            "monto": variacion_reservas,
+            "hijos": [],
+        },
+    ]
+
+    return {
+        "periodo": clean_periodo,
+        "rubros": _filter_nodes_by_concepto(rubros, codigo_concepto),
+    }
+
+
+def get_mock_mercado_snapshot(
+    periodo: str, codigo_concepto: int | None = None
+) -> dict[str, Any]:
+    """Return deterministic synthetic /mercado snapshot in millions of USD."""
+    clean_periodo, year, month = _parse_balance_periodo(periodo)
+    idx = (year - 2024) * 12 + (month - 1)
+    seasonal = math.sin((month / 12.0) * 2.0 * math.pi)
+    harmonic = math.cos((idx / 5.0) * math.pi)
+
+    clientes = round(420.0 + (seasonal * 310.0) + (idx * 8.5), 2)
+    entidades = round(-(85.0 + (harmonic * 60.0)), 2)
+    intervencion = round(140.0 + (seasonal * 120.0) - (harmonic * 55.0), 2)
+    resultado_mc = round(clientes + entidades + intervencion, 2)
+
+    rubros: list[dict[str, Any]] = [
+        {
+            "codigo": 5000,
+            "descripcion": "Resultado mercado de cambios",
+            "monto": resultado_mc,
+            "hijos": [
+                {
+                    "codigo": 5001,
+                    "descripcion": "Operaciones de clientes con entidades",
+                    "monto": clientes,
+                    "hijos": [],
+                },
+                {
+                    "codigo": 5002,
+                    "descripcion": "Operaciones de entidades por cuenta propia",
+                    "monto": entidades,
+                    "hijos": [],
+                },
+                {
+                    "codigo": 5003,
+                    "descripcion": "Intervención del BCRA",
+                    "monto": intervencion,
+                    "hijos": [],
+                },
+            ],
+        }
+    ]
+
+    return {
+        "periodo": clean_periodo,
+        "rubros": _filter_nodes_by_concepto(rubros, codigo_concepto),
+    }
+
+
+def get_mock_sectores_snapshot(
+    periodo: str,
+    codigo_sector: int | None = None,
+    codigo_concepto: int | None = None,
+) -> dict[str, Any]:
+    """Return deterministic synthetic /sectores snapshot normalized to millions of USD."""
+    clean_periodo, _year, _month = _parse_balance_periodo(periodo)
+    mercado = get_mock_mercado_snapshot(clean_periodo)
+    total_mc = mercado["rubros"][0]["monto"]
+    balance = get_mock_balance_snapshot(clean_periodo)
+    total_bienes = balance["rubros"][0]["hijos"][0]["monto"]
+    total_servicios = balance["rubros"][0]["hijos"][1]["monto"]
+    total_financiera = balance["rubros"][2]["monto"]
+
+    # Deterministic weights for sample sectors 1..5 summing to 1.0
+    sector_weights = {
+        1: 0.42,
+        2: 0.24,
+        3: 0.16,
+        4: 0.11,
+        5: 0.07,
+    }
+
+    def _build_sector_node(sector_id: int, weight: float) -> dict[str, Any]:
+        bienes_s = round(total_bienes * weight, 2)
+        servicios_s = round(total_servicios * weight, 2)
+        financiera_s = round(total_financiera * weight, 2)
+        total_s = round(total_mc * weight, 2)
+        return {
+            "codigo": 5000,
+            "descripcion": "Resultado mercado de cambios",
+            "monto": total_s,
+            "sector": sector_id,
+            "hijos": [
+                {
+                    "codigo": 1014,
+                    "descripcion": "Bienes",
+                    "monto": bienes_s,
+                    "sector": sector_id,
+                    "hijos": [],
+                },
+                {
+                    "codigo": 1017,
+                    "descripcion": "Servicios",
+                    "monto": servicios_s,
+                    "sector": sector_id,
+                    "hijos": [],
+                },
+                {
+                    "codigo": 3014,
+                    "descripcion": "Cuenta financiera cambiaria",
+                    "monto": financiera_s,
+                    "sector": sector_id,
+                    "hijos": [],
+                },
+            ],
+        }
+
+    rubros: list[dict[str, Any]] = [_build_sector_node(0, 1.0)]
+    for sid, weight in sector_weights.items():
+        rubros.append(_build_sector_node(sid, weight))
+
+    if codigo_sector is not None:
+        rubros = [node for node in rubros if node.get("sector") == codigo_sector]
+
+    if codigo_concepto is not None:
+        rubros = _filter_nodes_by_concepto(rubros, codigo_concepto)
+
+    return {
+        "periodo": clean_periodo,
+        "rubros": rubros,
+    }
+
 
