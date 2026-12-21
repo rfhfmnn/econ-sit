@@ -729,6 +729,71 @@ def test_latest_periodo_walks_backward_when_previous_month_not_published(
     assert body["is_mock"] is False
 
 
+def test_latest_periodo_and_series_skip_unpublished_all_zero_placeholders(
+    isolated_env,
+) -> None:
+    """Unpublished BCRA months returning 200 with all-zero montos are skipped and never cached."""
+    zero_202611 = _make_balance_tree(
+        "202611", cc=0.0, bienes=0.0, servicios=0.0, cf=0.0, reservas=0.0
+    )
+    zero_202610 = _make_balance_tree(
+        "202610", cc=0.0, bienes=0.0, servicios=0.0, cf=0.0, reservas=0.0
+    )
+    fake_client = FakeBalanceClient(
+        custom_balance={"202611": zero_202611, "202610": zero_202610}
+    )
+    isolated_env["bind_client"](fake_client)
+    http = isolated_env["client"]
+
+    # Seed a stale all-zero cached row for 202611 to ensure legacy bad cache entries are ignored too
+    db: Session = isolated_env["session_factory"]()
+    try:
+        db.add(
+            FxBalanceSnapshot(
+                dataset="balance",
+                periodo="202611",
+                payload_json=zero_202611,
+                fetched_at=isolated_env["now"],
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    resp = http.get("/api/macro/balance-cambiario/summary")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["periodo"] == "202609"
+    assert body["is_mock"] is False
+    assert all(k["valor"] != 0.0 for k in body["kpis"])
+
+    series_resp = http.get(
+        "/api/macro/balance-cambiario/series",
+        params={"dataset": "balance", "codigo_concepto": 1013, "months": 6},
+    )
+    assert series_resp.status_code == 200
+    series_body = series_resp.json()
+    dates = [pt["fecha"] for pt in series_body["points"]]
+    assert dates[-1] == "2026-09-01"
+    assert "2026-10-01" not in dates
+    assert "2026-11-01" not in dates
+
+    # Verify 202610 (all-zero) was NOT persisted to fx_balance_snapshots
+    db = isolated_env["session_factory"]()
+    try:
+        stored_202610 = (
+            db.query(FxBalanceSnapshot)
+            .filter(
+                FxBalanceSnapshot.dataset == "balance",
+                FxBalanceSnapshot.periodo == "202610",
+            )
+            .first()
+        )
+        assert stored_202610 is None
+    finally:
+        db.close()
+
+
 @pytest.mark.parametrize(
     ("path", "params"),
     [

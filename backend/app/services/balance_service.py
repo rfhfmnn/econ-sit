@@ -178,16 +178,44 @@ def _extract_concept_value(
     return float(node.get("monto", 0.0)), str(node.get("descripcion") or "").strip() or None
 
 
+def _has_nonzero_monto(nodes: Any) -> bool:
+    """Return True if at least one node in the recursive tree has a non-zero numeric monto."""
+    if not isinstance(nodes, list):
+        return False
+    for node in nodes:
+        if not isinstance(node, dict):
+            continue
+        raw_monto = node.get("monto")
+        if raw_monto is not None and not isinstance(raw_monto, bool):
+            try:
+                if abs(float(raw_monto)) > 1e-9:
+                    return True
+            except (TypeError, ValueError):
+                pass
+        if _has_nonzero_monto(node.get("hijos")):
+            return True
+    return False
+
+
+def _is_valid_snapshot_payload(payload: Any) -> bool:
+    """Return True only when payload has non-empty rubros with at least one non-zero monto.
+
+    BCRA returns HTTP 200 with a full tree of 0.0 montos for recent unpublished months;
+    treating all-zero trees as unpublished prevents zeroed KPIs and trailing zero series.
+    """
+    if not isinstance(payload, dict):
+        return False
+    rubros = payload.get("rubros")
+    return isinstance(rubros, list) and len(rubros) > 0 and _has_nonzero_monto(rubros)
+
+
 def _is_persistable_snapshot(result: BalanceClientResult) -> bool:
-    """Return True only for live, cacheable, non-empty snapshot results."""
+    """Return True only for live, cacheable, non-empty, non-zero snapshot results."""
     if not result.cacheable or result.is_mock or result.is_not_found:
         return False
     if result.source != "live":
         return False
-    if not isinstance(result.data, dict):
-        return False
-    rubros = result.data.get("rubros")
-    return isinstance(rubros, list) and len(rubros) > 0
+    return _is_valid_snapshot_payload(result.data)
 
 
 def _is_persistable_catalog(result: BalanceClientResult) -> bool:
@@ -442,8 +470,7 @@ class BalanceService:
                 if (
                     row is not None
                     and self._is_snapshot_fresh(row, force_refresh=False)
-                    and isinstance(row.payload_json, dict)
-                    and bool(row.payload_json.get("rubros"))
+                    and _is_valid_snapshot_payload(row.payload_json)
                 ):
                     return cached_periodo, False
 
@@ -469,8 +496,7 @@ class BalanceService:
             if (
                 cached_row is not None
                 and self._is_snapshot_fresh(cached_row, force_refresh=force_refresh)
-                and isinstance(cached_row.payload_json, dict)
-                and bool(cached_row.payload_json.get("rubros"))
+                and _is_valid_snapshot_payload(cached_row.payload_json)
             ):
                 self._latest_periodo_cache = (candidate, self._now())
                 return candidate, False
@@ -537,8 +563,7 @@ class BalanceService:
             if (
                 row is not None
                 and self._is_snapshot_fresh(row, force_refresh=effective_force_refresh)
-                and isinstance(row.payload_json, dict)
-                and bool(row.payload_json.get("rubros"))
+                and _is_valid_snapshot_payload(row.payload_json)
             ):
                 snapshots[p] = row.payload_json
             else:

@@ -544,6 +544,10 @@ describe('MacroView Components', () => {
       expect(screen.getByTestId('macro-subtab-balance')).toBeDefined()
     })
 
+    // "Nuevo" badge belongs on Balance cambiario and not on INDEC
+    expect(screen.getByTestId('macro-subtab-balance').textContent).toContain('Nuevo')
+    expect(screen.getByTestId('macro-subtab-indec').textContent).not.toContain('Nuevo')
+
     // Click INDEC sub-tab
     fireEvent.click(screen.getByTestId('macro-subtab-indec'))
     await waitFor(() => {
