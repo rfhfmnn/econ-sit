@@ -1,6 +1,7 @@
 """Tests for workbench backend service and catalog endpoint."""
 
 from fastapi.testclient import TestClient
+from backend.app.clients.indec_client import DATASET_REGISTRY
 from backend.app.main import app
 from backend.app.services.workbench_service import get_unified_catalog, _strip_accents
 
@@ -38,8 +39,9 @@ def test_get_unified_catalog_full_count_and_sources():
 
     # Over 1000 BCRA series from database/catalog
     assert len(bcra_items) >= 1000
-    # 118 datasets from INDEC DATASET_REGISTRY
-    assert len(indec_items) == 118
+    # All registered datasets from INDEC DATASET_REGISTRY
+    assert len(indec_items) == len(DATASET_REGISTRY)
+    assert len(indec_items) >= 137
     # All FX quotes (oficial mayorista, minorista, mep, ccl, blue, tarjeta, cripto)
     assert len(fx_items) >= 7
     fx_ids = {item["id"] for item in fx_items}

@@ -150,6 +150,8 @@ class BCRAClient:
                 first = res_list[0]
                 if isinstance(first, dict) and "detalle" in first:
                     detalle = first["detalle"]
+                    if not isinstance(detalle, list) or len(detalle) == 0:
+                        return fallback()
                     for pt in detalle:
                         if "idVariable" not in pt:
                             pt["idVariable"] = id_variable
