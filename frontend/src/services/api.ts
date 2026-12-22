@@ -14,6 +14,7 @@ import type {
   FxHistoryResponse,
   FxSpreadsResponse,
   IndecCatalogItem,
+  IndecComexNomenclaturasResponse,
   IndecSummaryResponse,
   IndicatorsSummaryResponse,
   MacroIndicator,
@@ -344,6 +345,21 @@ export const api = {
     const qs = params.toString() ? `?${params.toString()}` : ''
     return request<TimeSeriesPoint[]>(
       `/macro/indec/series/${encodeURIComponent(variableId)}${qs}`
+    )
+  },
+
+  getIndecComexNomenclaturas: (
+    column?: string,
+    q?: string,
+    refresh: boolean = false
+  ): Promise<IndecComexNomenclaturasResponse> => {
+    const params = new URLSearchParams()
+    if (column && column !== 'all') params.append('column', column)
+    if (q && q.trim()) params.append('q', q.trim())
+    if (refresh) params.append('refresh', 'true')
+    const qs = params.toString() ? `?${params.toString()}` : ''
+    return request<IndecComexNomenclaturasResponse>(
+      `/macro/indec/comex/nomenclaturas${qs}`
     )
   },
 

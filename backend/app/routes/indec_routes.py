@@ -88,3 +88,36 @@ def get_indec_series(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/comex/nomenclaturas")
+def get_indec_comex_nomenclaturas(
+    column: str | None = Query(
+        None,
+        description="Filter by nombre_columna (e.g. pais_cod, rubro_cod, subrubro_cod, uso_economico_cod, gce_cod)",
+    ),
+    q: str | None = Query(
+        None, description="Search query matching codigo or codigo_descripcion"
+    ),
+    refresh: bool = Query(
+        False, description="Force sync nomenclaturas bypassing SQLite cache"
+    ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Get foreign trade codes and denominations dictionary from INDEC."""
+    try:
+        return indec_service.get_comex_nomenclaturas(
+            column=column,
+            q=q,
+            db=db,
+            refresh=refresh,
+        )
+    except IndecAuthError as exc:
+        err_msg = str(exc)
+        if "no configurado" in err_msg.lower() or not os.getenv("INDEC_API_TOKEN"):
+            detail = "INDEC_API_TOKEN no configurado en entorno"
+        else:
+            detail = err_msg
+        raise HTTPException(status_code=401, detail=detail) from exc
+    except (IndecNetworkError, IndecResponseError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc

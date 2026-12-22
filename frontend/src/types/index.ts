@@ -453,6 +453,25 @@ export interface IndecSeriesPoint {
   valor: number
 }
 
+export interface IndecComexNomenclaturaItem {
+  nombre_columna: string
+  codigo: string
+  codigo_descripcion: string
+}
+
+export interface IndecComexNomenclaturaColumn {
+  nombre_columna: string
+  label: string
+  count: number
+}
+
+export interface IndecComexNomenclaturasResponse {
+  total: number
+  filtered_count: number
+  columns: IndecComexNomenclaturaColumn[]
+  items: IndecComexNomenclaturaItem[]
+}
+
 export type TimeSeriesPoint = IndecSeriesPoint
 
 // -------------------------------------------------------------

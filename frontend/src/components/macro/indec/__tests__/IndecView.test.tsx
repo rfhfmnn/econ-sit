@@ -332,4 +332,63 @@ describe('IndecView Component', () => {
     const sparklines = document.querySelectorAll('svg polyline')
     expect(sparklines.length).toBeGreaterThanOrEqual(1)
   })
+
+  it('expands comex nomenclaturas panel, loads dictionary, and filters by column and search', async () => {
+    const mockNomenclaturas = {
+      total: 3,
+      filtered_count: 3,
+      columns: [
+        { nombre_columna: 'pais_cod', label: 'Países', count: 2 },
+        { nombre_columna: 'rubro_cod', label: 'Grandes rubros (exportación)', count: 1 },
+      ],
+      items: [
+        { nombre_columna: 'pais_cod', codigo: '203', codigo_descripcion: 'Brasil' },
+        { nombre_columna: 'pais_cod', codigo: '208', codigo_descripcion: 'Chile' },
+        { nombre_columna: 'rubro_cod', codigo: '1', codigo_descripcion: 'Productos primarios' },
+      ],
+    }
+
+    const originalFetch = globalThis.fetch as any
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string, init?: any) => {
+        if (url.includes('/macro/indec/comex/nomenclaturas')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockNomenclaturas),
+          })
+        }
+        return originalFetch(url, init)
+      })
+    )
+
+    render(<IndecView />)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('comex-nomenclaturas-toggle')).toBeDefined()
+    })
+
+    // Collapsed initially
+    expect(screen.queryByTestId('comex-nomenclaturas-content')).toBeNull()
+
+    // Expand dictionary
+    fireEvent.click(screen.getByTestId('comex-nomenclaturas-toggle'))
+
+    await waitFor(() => {
+      expect(screen.getByText('Brasil')).toBeDefined()
+      expect(screen.getByText('Productos primarios')).toBeDefined()
+    })
+
+    // Filter by column
+    fireEvent.click(screen.getByTestId('comex-filter-rubro_cod'))
+    expect(screen.getByText('Productos primarios')).toBeDefined()
+    expect(screen.queryByText('Brasil')).toBeNull()
+
+    // Reset to all and search by code/text
+    fireEvent.click(screen.getByTestId('comex-filter-all'))
+    const searchInput = screen.getByTestId('comex-nomenclaturas-search')
+    fireEvent.change(searchInput, { target: { value: '203' } })
+    expect(screen.getByText('Brasil')).toBeDefined()
+    expect(screen.queryByText('Chile')).toBeNull()
+  })
 })

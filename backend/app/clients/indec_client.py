@@ -45,6 +45,9 @@ PAGINATED_COMEX_ENDPOINTS: set[str] = {
     "/comercio_exterior_exportacion_bienes",
     "/comercio_exterior_importacion_bienes",
 }
+PAGINATED_POPULATION_ENDPOINTS: set[str] = {
+    "/proyecciones_poblacion_nacional_2022_2040",
+}
 COMEX_PAGE_SIZE: int = 1000
 COMEX_MAX_PAGES: int = 30  # Cap at 30,000 records (approx. 25-30 pages)
 
@@ -808,6 +811,47 @@ DATASET_REGISTRY: dict[str, dict[str, Any]] = {
             "uso_economico_cod": "eq.5",
             "order": "Periodo.desc",
             "limit": "2000",
+        },
+    },
+    "proyeccion_poblacion_nacional": {
+        "endpoint": "/proyecciones_poblacion_nacional_2022_2040",
+        "name": "Proyección de población nacional - total del país",
+        "category": "Sector externo y población",
+        "unit": "Personas",
+        "frequency": "anual",
+        "value_field": "poblacion",
+        "aggregate": "sum",
+        "description": "Estimaciones y proyecciones nacionales de población total del país (2022-2040)",
+        "params": {
+            "order": "fecha.asc,edad.asc,sexo_cod.asc",
+        },
+    },
+    "proyeccion_poblacion_nacional_mujeres": {
+        "endpoint": "/proyecciones_poblacion_nacional_2022_2040",
+        "name": "Proyección de población nacional - mujeres",
+        "category": "Sector externo y población",
+        "unit": "Personas",
+        "frequency": "anual",
+        "value_field": "poblacion",
+        "aggregate": "sum",
+        "description": "Estimaciones y proyecciones nacionales de población femenina total del país (2022-2040)",
+        "params": {
+            "sexo_cod": "eq.1",
+            "order": "fecha.asc,edad.asc",
+        },
+    },
+    "proyeccion_poblacion_nacional_varones": {
+        "endpoint": "/proyecciones_poblacion_nacional_2022_2040",
+        "name": "Proyección de población nacional - varones",
+        "category": "Sector externo y población",
+        "unit": "Personas",
+        "frequency": "anual",
+        "value_field": "poblacion",
+        "aggregate": "sum",
+        "description": "Estimaciones y proyecciones nacionales de población masculina total del país (2022-2040)",
+        "params": {
+            "sexo_cod": "eq.2",
+            "order": "fecha.asc,edad.asc",
         },
     },
     "proyeccion_poblacion_caba": {
@@ -1711,6 +1755,283 @@ DATASET_REGISTRY: dict[str, dict[str, Any]] = {
             "order": "periodo.desc",
         },
     },
+
+    # Encuesta de electrodomésticos y artículos para el hogar
+    "electro_ventas_totales": {
+        "endpoint": "/encuesta_electrodomesticos",
+        "name": "Electrodomésticos - ventas totales a precios corrientes",
+        "category": "Actividad y producción",
+        "unit": "Millones ARS",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Encuesta de comercios de electrodomésticos y artículos para el hogar - ventas totales del país a precios corrientes",
+        "params": {
+            "cuadro_web": "eq.1",
+            "tipo_de_indicador": "eq.Ventas",
+            "area_geografica_nom": "eq.Total del país",
+            "grupo_de_articulos": "eq.Todos",
+            "canal_de_venta": "eq.Todos",
+            "medio_de_pago": "eq.Todos",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "electro_ventas_yoy": {
+        "endpoint": "/encuesta_electrodomesticos",
+        "name": "Electrodomésticos - variación interanual de ventas",
+        "category": "Actividad y producción",
+        "unit": "% interanual",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Variación porcentual interanual de las ventas totales de electrodomésticos a precios corrientes",
+        "params": {
+            "cuadro_web": "eq.1",
+            "tipo_de_indicador": "eq.Variación porcentual interanual",
+            "area_geografica_nom": "eq.Total del país",
+            "grupo_de_articulos": "eq.Todos",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "electro_ventas_acum_yoy": {
+        "endpoint": "/encuesta_electrodomesticos",
+        "name": "Electrodomésticos - variación acumulada interanual",
+        "category": "Actividad y producción",
+        "unit": "% acum. interanual",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Variación porcentual acumulada del año de ventas totales de electrodomésticos respecto a igual acumulado anterior",
+        "params": {
+            "cuadro_web": "eq.1",
+            "tipo_de_indicador": "eq.Variación porcentual acumulada interanual",
+            "area_geografica_nom": "eq.Total del país",
+            "grupo_de_articulos": "eq.Todos",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "electro_canal_online": {
+        "endpoint": "/encuesta_electrodomesticos",
+        "name": "Electrodomésticos - ventas por canales online",
+        "category": "Actividad y producción",
+        "unit": "Millones ARS",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Ventas totales de electrodomésticos a precios corrientes realizadas por canales online",
+        "params": {
+            "cuadro_web": "eq.4",
+            "tipo_de_indicador": "eq.Ventas",
+            "canal_de_venta": "eq.Canales online",
+            "medio_de_pago": "eq.Todos",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "electro_canal_salon": {
+        "endpoint": "/encuesta_electrodomesticos",
+        "name": "Electrodomésticos - ventas en salón de ventas",
+        "category": "Actividad y producción",
+        "unit": "Millones ARS",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Ventas totales de electrodomésticos a precios corrientes realizadas en salón de ventas",
+        "params": {
+            "cuadro_web": "eq.4",
+            "tipo_de_indicador": "eq.Ventas",
+            "canal_de_venta": "eq.Salón de ventas",
+            "medio_de_pago": "eq.Todos",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "electro_pago_credito": {
+        "endpoint": "/encuesta_electrodomesticos",
+        "name": "Electrodomésticos - ventas con tarjetas de crédito",
+        "category": "Actividad y producción",
+        "unit": "Millones ARS",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Ventas totales de electrodomésticos abonadas con tarjetas de crédito",
+        "params": {
+            "cuadro_web": "eq.4",
+            "tipo_de_indicador": "eq.Ventas",
+            "canal_de_venta": "eq.Todos",
+            "medio_de_pago": "eq.Tarjetas de crédito",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "electro_pago_debito": {
+        "endpoint": "/encuesta_electrodomesticos",
+        "name": "Electrodomésticos - ventas con tarjetas de débito",
+        "category": "Actividad y producción",
+        "unit": "Millones ARS",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Ventas totales de electrodomésticos abonadas con tarjetas de débito",
+        "params": {
+            "cuadro_web": "eq.4",
+            "tipo_de_indicador": "eq.Ventas",
+            "canal_de_venta": "eq.Todos",
+            "medio_de_pago": "eq.Tarjetas de débito",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "electro_pago_efectivo": {
+        "endpoint": "/encuesta_electrodomesticos",
+        "name": "Electrodomésticos - ventas en efectivo",
+        "category": "Actividad y producción",
+        "unit": "Millones ARS",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Ventas totales de electrodomésticos abonadas en efectivo",
+        "params": {
+            "cuadro_web": "eq.4",
+            "tipo_de_indicador": "eq.Ventas",
+            "canal_de_venta": "eq.Todos",
+            "medio_de_pago": "eq.Efectivo",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+
+    # Encuesta de tendencia de negocios - comercio (ETN)
+    "etn_confianza_empresarial": {
+        "endpoint": "/etn_comercio",
+        "name": "ETN comercio - indicador de confianza empresarial",
+        "category": "Actividad y producción",
+        "unit": "%",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Encuesta de tendencia de negocios (comercio) - indicador de confianza empresarial en supermercados y autoservicios mayoristas",
+        "params": {
+            "cuadro_web": "eq.1",
+            "tipo_de_indicador_descripcion": "eq.Indicador de Confianza Empresarial",
+            "sector_encuestado": "eq.Supermercados y Autoservicios Mayoristas",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "etn_balance_ventas_actual": {
+        "endpoint": "/etn_comercio",
+        "name": "ETN comercio - balance situación comercial actual (ventas)",
+        "category": "Actividad y producción",
+        "unit": "%",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Balance de percepción empresarial sobre la situación comercial actual (ventas) en supermercados y autoservicios mayoristas",
+        "params": {
+            "cuadro_web": "eq.2",
+            "tipo_de_indicador_descripcion": "eq.Balance",
+            "sector_encuestado": "eq.Supermercados y Autoservicios Mayoristas",
+            "pregunta_respondida": "eq.Considera que la situación comercial actual (ventas) de su empresa es:",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "etn_balance_financiera_actual": {
+        "endpoint": "/etn_comercio",
+        "name": "ETN comercio - balance situación financiera actual",
+        "category": "Actividad y producción",
+        "unit": "%",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Balance de percepción empresarial sobre la situación financiera actual en supermercados y autoservicios mayoristas",
+        "params": {
+            "cuadro_web": "eq.2",
+            "tipo_de_indicador_descripcion": "eq.Balance",
+            "sector_encuestado": "eq.Supermercados y Autoservicios Mayoristas",
+            "pregunta_respondida": "eq.Considera que la situación financiera actual de su empresa es:",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "etn_balance_acceso_credito": {
+        "endpoint": "/etn_comercio",
+        "name": "ETN comercio - balance acceso al crédito",
+        "category": "Actividad y producción",
+        "unit": "%",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Balance de percepción empresarial sobre el acceso actual al crédito en supermercados y autoservicios mayoristas",
+        "params": {
+            "cuadro_web": "eq.2",
+            "tipo_de_indicador_descripcion": "eq.Balance",
+            "sector_encuestado": "eq.Supermercados y Autoservicios Mayoristas",
+            "pregunta_respondida": "eq.Considera que la situación actual de acceso al crédito para su empresa es:",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "etn_balance_stocks": {
+        "endpoint": "/etn_comercio",
+        "name": "ETN comercio - balance nivel actual de stocks",
+        "category": "Actividad y producción",
+        "unit": "%",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Balance de percepción empresarial sobre el nivel actual de stocks en volumen",
+        "params": {
+            "cuadro_web": "eq.2",
+            "tipo_de_indicador_descripcion": "eq.Balance",
+            "sector_encuestado": "eq.Supermercados y Autoservicios Mayoristas",
+            "pregunta_respondida": "eq.Considera que el nivel actual de sus stocks en términos de volumen se encuentra:",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "etn_balance_ventas_esperadas": {
+        "endpoint": "/etn_comercio",
+        "name": "ETN comercio - expectativas de ventas (próximos 3 meses)",
+        "category": "Actividad y producción",
+        "unit": "%",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Balance de expectativas empresariales sobre la situación comercial (ventas) para los próximos 3 meses",
+        "params": {
+            "cuadro_web": "eq.3",
+            "tipo_de_indicador_descripcion": "eq.Balance",
+            "sector_encuestado": "eq.Supermercados y Autoservicios Mayoristas",
+            "pregunta_respondida": "eq.¿Qué espera durante los próximos 3 meses respecto a la situación comercial (ventas) de su empresa?:",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "etn_balance_empleo_esperado": {
+        "endpoint": "/etn_comercio",
+        "name": "ETN comercio - expectativas de empleo (próximos 3 meses)",
+        "category": "Actividad y producción",
+        "unit": "%",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Balance de expectativas empresariales sobre cambios en el personal empleado durante los próximos 3 meses",
+        "params": {
+            "cuadro_web": "eq.3",
+            "tipo_de_indicador_descripcion": "eq.Balance",
+            "sector_encuestado": "eq.Supermercados y Autoservicios Mayoristas",
+            "pregunta_respondida": "eq.¿Qué cambios espera durante los próximos 3 meses respecto al número de personas empleadas en su empresa?",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
+    "etn_balance_pedidos_esperados": {
+        "endpoint": "/etn_comercio",
+        "name": "ETN comercio - expectativas de pedidos a proveedores (3 meses)",
+        "category": "Actividad y producción",
+        "unit": "%",
+        "frequency": "mensual",
+        "value_field": "valor",
+        "description": "Balance de expectativas empresariales sobre el volumen de pedidos a proveedores durante los próximos 3 meses",
+        "params": {
+            "cuadro_web": "eq.3",
+            "tipo_de_indicador_descripcion": "eq.Balance",
+            "sector_encuestado": "eq.Supermercados y Autoservicios Mayoristas",
+            "pregunta_respondida": "eq.¿Qué cambios espera durante los próximos 3 meses respecto al volumen de pedidos realizados a sus proveedores?:",
+            "order": "periodo.desc",
+            "limit": "500",
+        },
+    },
 }
 
 
@@ -1873,13 +2194,14 @@ class IndecClient:
             "User-Agent": "EconomicRiskDashboard/1.0",
         }
 
-        is_comex = (
+        is_paginated = (
             endpoint in PAGINATED_COMEX_ENDPOINTS
+            or endpoint in PAGINATED_POPULATION_ENDPOINTS
             or endpoint.rstrip("/").startswith("/comercio_exterior")
         )
 
-        # 3. Execute HTTP request (with pagination loop for comex series)
-        if is_comex:
+        # 3. Execute HTTP request (with pagination loop for large comex & population series)
+        if is_paginated:
             all_records: list[dict[str, Any]] = []
             page_size = self.comex_page_size
             max_pages = self.comex_max_pages
@@ -2014,6 +2336,148 @@ class IndecClient:
 
     # Alias for method name flexibility
     get_series = fetch_series
+
+    def fetch_comex_nomenclaturas(
+        self,
+        db: Session | None = None,
+        force_refresh: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Fetch foreign trade code dictionary from /comercio_exterior_nomenclaturas.
+
+        Uses SQLite IndecCache (variable_id='comercio_exterior_nomenclaturas', period='all')
+        with the same TTL and strict zero-mock policy as macroeconomic series.
+        """
+        cache_var_id = "comercio_exterior_nomenclaturas"
+        cache_period = "all"
+
+        if db is not None and not force_refresh:
+            cached = (
+                db.query(IndecCache)
+                .filter(
+                    IndecCache.variable_id == cache_var_id,
+                    IndecCache.period == cache_period,
+                )
+                .first()
+            )
+            if cached is not None:
+                is_fresh = True
+                if self.cache_ttl_seconds > 0 and cached.cached_at:
+                    now = datetime.now(UTC)
+                    cached_time = cached.cached_at
+                    if cached_time.tzinfo is None:
+                        cached_time = cached_time.replace(tzinfo=UTC)
+                    if (now - cached_time).total_seconds() > self.cache_ttl_seconds:
+                        is_fresh = False
+                if is_fresh and isinstance(cached.raw_payload, list):
+                    return cached.raw_payload
+
+        self._ensure_authenticated()
+
+        url = f"{self.base_url}/comercio_exterior_nomenclaturas"
+        headers = {
+            "Authorization": f"Bearer {self.token}",
+            "Accept": "application/json",
+            "User-Agent": "EconomicRiskDashboard/1.0",
+        }
+
+        all_records: list[dict[str, Any]] = []
+        page_size = self.comex_page_size
+        max_pages = self.comex_max_pages
+
+        for page in range(max_pages):
+            params = {
+                "order": "nombre_columna.asc,codigo.asc",
+                "limit": str(page_size),
+                "offset": str(page * page_size),
+            }
+            try:
+                response = self.client.get(url, params=params, headers=headers)
+            except httpx.TimeoutException as exc:
+                raise IndecNetworkError(
+                    f"Tiempo de espera agotado al conectar con INDEC ({url}): {exc}"
+                ) from exc
+            except (httpx.ConnectError, httpx.NetworkError, httpx.RequestError) as exc:
+                raise IndecNetworkError(
+                    f"Error de conexión con la API del INDEC ({url}): {exc}"
+                ) from exc
+
+            if response.status_code in (401, 403):
+                raise IndecAuthError(
+                    f"Error de autenticación INDEC (HTTP {response.status_code}): "
+                    "Token inválido o expirado. Verifique INDEC_API_TOKEN."
+                )
+            if response.status_code >= 500:
+                raise IndecNetworkError(
+                    f"Error en servidor INDEC (HTTP {response.status_code}): {response.text}"
+                )
+            if response.status_code >= 400:
+                raise IndecResponseError(
+                    f"Error en consulta a INDEC (HTTP {response.status_code}): {response.text}"
+                )
+
+            try:
+                page_payload = response.json()
+            except Exception as exc:
+                raise IndecResponseError(
+                    f"Respuesta inválida de INDEC (no es JSON válido): {exc}"
+                ) from exc
+
+            if isinstance(page_payload, list):
+                if not page_payload:
+                    break
+                all_records.extend(
+                    r for r in page_payload if isinstance(r, dict)
+                )
+                if len(page_payload) < page_size:
+                    break
+            elif isinstance(page_payload, dict):
+                extracted = None
+                for k in ("data", "records", "items"):
+                    if isinstance(page_payload.get(k), list):
+                        extracted = page_payload[k]
+                        break
+                if extracted is not None:
+                    if not extracted:
+                        break
+                    all_records.extend(r for r in extracted if isinstance(r, dict))
+                    if len(extracted) < page_size:
+                        break
+                else:
+                    all_records.append(page_payload)
+                    break
+            else:
+                break
+
+        if db is not None:
+            try:
+                cached_entry = (
+                    db.query(IndecCache)
+                    .filter(
+                        IndecCache.variable_id == cache_var_id,
+                        IndecCache.period == cache_period,
+                    )
+                    .first()
+                )
+                if cached_entry is not None:
+                    cached_entry.raw_payload = all_records
+                    cached_entry.cached_at = datetime.now(UTC)
+                else:
+                    db.add(
+                        IndecCache(
+                            variable_id=cache_var_id,
+                            period=cache_period,
+                            raw_payload=all_records,
+                            cached_at=datetime.now(UTC),
+                        )
+                    )
+                db.commit()
+            except SQLAlchemyError as exc:
+                db.rollback()
+                logger.warning(
+                    "Error al persistir en IndecCache (%s): %s", cache_var_id, exc
+                )
+
+        return all_records
 
     def get_catalog(self) -> dict[str, dict[str, Any]]:
         """Return metadata for all registered INDEC series."""

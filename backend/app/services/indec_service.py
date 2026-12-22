@@ -29,6 +29,14 @@ KEY_INDEC_INDICATORS: list[str] = [
     "icc_general",
 ]
 
+COMEX_NOMENCLATURA_LABELS: dict[str, str] = {
+    "pais_cod": "Países",
+    "rubro_cod": "Grandes rubros (exportación)",
+    "subrubro_cod": "Subrubros (exportación)",
+    "uso_economico_cod": "Usos económicos (importación)",
+    "gce_cod": "Grandes categorías económicas (GCE)",
+}
+
 
 def normalize_indec_date(period_str: str) -> str:
     """Normalize raw period strings to ISO YYYY-MM-DD.
@@ -491,4 +499,71 @@ class IndecService:
             "indicators": indicators,
             "last_updated": now_iso,
             "timestamp": now_iso,
+        }
+
+    def get_comex_nomenclaturas(
+        self,
+        column: str | None = None,
+        q: str | None = None,
+        db: Session | None = None,
+        refresh: bool = False,
+    ) -> dict[str, Any]:
+        """Return foreign trade code dictionary from INDEC with optional filtering."""
+        raw_rows = self.client.fetch_comex_nomenclaturas(
+            db=db, force_refresh=refresh
+        )
+
+        normalized: list[dict[str, str]] = []
+        column_counts: dict[str, int] = {}
+
+        for row in raw_rows:
+            if not isinstance(row, dict):
+                continue
+            col_name = str(row.get("nombre_columna", "")).strip()
+            code = str(row.get("codigo", "")).strip()
+            desc = str(row.get("codigo_descripcion", "")).strip()
+            if not col_name or not code:
+                continue
+            normalized.append({
+                "nombre_columna": col_name,
+                "codigo": code,
+                "codigo_descripcion": desc,
+            })
+            column_counts[col_name] = column_counts.get(col_name, 0) + 1
+
+        normalized.sort(key=lambda x: (x["nombre_columna"], x["codigo"]))
+
+        columns_summary = [
+            {
+                "nombre_columna": col,
+                "label": COMEX_NOMENCLATURA_LABELS.get(col, col),
+                "count": cnt,
+            }
+            for col, cnt in sorted(column_counts.items(), key=lambda x: x[0])
+        ]
+
+        filtered = normalized
+        if column and column.strip() and column.strip().lower() != "all":
+            col_filter = column.strip().lower()
+            filtered = [
+                item
+                for item in filtered
+                if item["nombre_columna"].lower() == col_filter
+            ]
+
+        if q and q.strip():
+            term = q.strip().lower()
+            filtered = [
+                item
+                for item in filtered
+                if term in item["codigo"].lower()
+                or term in item["codigo_descripcion"].lower()
+                or term in item["nombre_columna"].lower()
+            ]
+
+        return {
+            "total": len(normalized),
+            "filtered_count": len(filtered),
+            "columns": columns_summary,
+            "items": filtered,
         }

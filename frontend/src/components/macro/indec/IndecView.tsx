@@ -11,6 +11,7 @@ import type {
 import { MacroChart, type ChartSeries, type Timeframe } from '../MacroChart'
 import { MetricCard } from '../MetricCard'
 import { VariablePicker } from '../VariablePicker'
+import { ComexNomenclaturasPanel } from './ComexNomenclaturasPanel'
 
 const PRIMARY_COLORS = ['#3b82f6', '#06b6d4', '#10b981', '#38bdf8', '#14b8a6']
 const SECONDARY_COLORS = ['#8b5cf6', '#f59e0b', '#ec4899', '#a855f7', '#fb923c']
@@ -31,6 +32,7 @@ export const IndecView: React.FC = () => {
   const [timeframe, setTimeframe] = useState<Timeframe>('1Y')
   const [loading, setLoading] = useState<boolean>(true)
   const [refreshing, setRefreshing] = useState<boolean>(false)
+  const [refreshVersion, setRefreshVersion] = useState<number>(0)
   const [chartLoading, setChartLoading] = useState<boolean>(false)
   const [error, setError] = useState<{ message: string; isAuthError: boolean } | null>(null)
 
@@ -55,6 +57,7 @@ export const IndecView: React.FC = () => {
       if (forceRefresh) {
         // Clear in-memory series cache on manual sync
         setSeriesCache({})
+        setRefreshVersion((prev) => prev + 1)
       }
     } catch (err: any) {
       const msg = err?.message || 'Error al conectar con los servicios del INDEC.'
@@ -399,6 +402,9 @@ export const IndecView: React.FC = () => {
           loading={chartLoading}
         />
       </div>
+
+      {/* Foreign Trade Codes & Denominations Dictionary (INDEC) */}
+      <ComexNomenclaturasPanel refreshVersion={refreshVersion} />
     </div>
   )
 }

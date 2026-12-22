@@ -443,3 +443,82 @@ def test_sqlite_cache_hit_and_refresh_behavior(client: TestClient, db_session, m
     assert len(data_refreshed) == 1
     assert data_refreshed[0]["valor"] == 100.0
     assert len(http_calls) == 1
+
+
+def test_catalog_includes_new_indec_datasets(client: TestClient):
+    """Verify catalog exposes electrodomesticos, etn_comercio, and proyecciones nacionales."""
+    response = client.get("/api/macro/indec/catalog")
+    assert response.status_code == 200
+    var_ids = {item["variable_id"] for item in response.json()}
+
+    assert "electro_ventas_totales" in var_ids
+    assert "electro_canal_online" in var_ids
+    assert "etn_confianza_empresarial" in var_ids
+    assert "etn_balance_ventas_actual" in var_ids
+    assert "proyeccion_poblacion_nacional" in var_ids
+    assert "proyeccion_poblacion_nacional_mujeres" in var_ids
+    assert "proyeccion_poblacion_nacional_varones" in var_ids
+
+
+def test_get_comex_nomenclaturas_and_filters(client: TestClient, db_session, monkeypatch):
+    """Verify GET /api/macro/indec/comex/nomenclaturas returns dictionary and filters."""
+    db_session.query(IndecCache).filter(
+        IndecCache.variable_id == "comercio_exterior_nomenclaturas"
+    ).delete()
+    db_session.commit()
+
+    sample_rows = [
+        {"nombre_columna": "pais_cod", "codigo": "203", "codigo_descripcion": "Brasil"},
+        {"nombre_columna": "pais_cod", "codigo": "208", "codigo_descripcion": "Chile"},
+        {"nombre_columna": "rubro_cod", "codigo": "1", "codigo_descripcion": "Productos primarios"},
+        {"nombre_columna": "uso_economico_cod", "codigo": "1", "codigo_descripcion": "Bienes de capital"},
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "/comercio_exterior_nomenclaturas" in str(request.url)
+        return httpx.Response(200, json=sample_rows)
+
+    mock_client = IndecClient(token="valid_test_token", transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(indec_routes, "indec_service", IndecService(client=mock_client))
+
+    # Full fetch
+    res = client.get("/api/macro/indec/comex/nomenclaturas")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total"] == 4
+    assert body["filtered_count"] == 4
+    assert len(body["items"]) == 4
+    assert any(c["nombre_columna"] == "pais_cod" and c["count"] == 2 for c in body["columns"])
+
+    # Filter by column
+    res_col = client.get("/api/macro/indec/comex/nomenclaturas?column=pais_cod")
+    assert res_col.status_code == 200
+    body_col = res_col.json()
+    assert body_col["total"] == 4
+    assert body_col["filtered_count"] == 2
+    assert all(i["nombre_columna"] == "pais_cod" for i in body_col["items"])
+
+    # Filter by query text
+    res_q = client.get("/api/macro/indec/comex/nomenclaturas?q=brasil")
+    assert res_q.status_code == 200
+    body_q = res_q.json()
+    assert body_q["filtered_count"] == 1
+    assert body_q["items"][0]["codigo"] == "203"
+
+
+def test_get_comex_nomenclaturas_missing_token_returns_401(
+    client: TestClient, db_session, monkeypatch
+):
+    """Verify comex nomenclaturas endpoint returns 401 when token is missing."""
+    db_session.query(IndecCache).filter(
+        IndecCache.variable_id == "comercio_exterior_nomenclaturas"
+    ).delete()
+    db_session.commit()
+
+    monkeypatch.delenv("INDEC_API_TOKEN", raising=False)
+    unauth_client = IndecClient(token="")
+    monkeypatch.setattr(indec_routes, "indec_service", IndecService(client=unauth_client))
+
+    response = client.get("/api/macro/indec/comex/nomenclaturas")
+    assert response.status_code == 401
+    assert "INDEC_API_TOKEN no configurado en entorno" in response.json()["detail"]
