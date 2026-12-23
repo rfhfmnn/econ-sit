@@ -152,6 +152,28 @@ export const ScreenerView: React.FC<ScreenerViewProps> = ({ initialCuit = '', in
           {/* Debtor Dossier Content */}
           {report && !loading && (
             <div className="space-y-6">
+              {/* BCRA Maintenance / Synthetic Fallback Warning Banner */}
+              {report.is_mock && (
+                <div
+                  data-testid="bcra-fallback-warning"
+                  role="alert"
+                  className="rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/30 p-4 flex items-start gap-3 shadow-sm"
+                >
+                  <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1 text-xs">
+                    <h4 className="font-semibold text-amber-900 dark:text-amber-200">
+                      {report.fallback_reason === 'bcra_maintenance'
+                        ? 'Servicio de Central de deudores BCRA en mantenimiento'
+                        : 'Mostrando datos sintéticos de demostración'}
+                    </h4>
+                    <p className="text-amber-800 dark:text-amber-300 leading-relaxed">
+                      {report.fallback_message ||
+                        'La API del BCRA no está disponible en este momento. Los bancos, montos y situaciones mostrados son datos sintéticos de demostración y no corresponden al CUIT consultado.'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Executive Overview Banner */}
               <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
                 <div className="flex items-start gap-3.5">
@@ -166,6 +188,11 @@ export const ScreenerView: React.FC<ScreenerViewProps> = ({ initialCuit = '', in
                       <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                         {report.cuit_formateado || report.cuit}
                       </span>
+                      {report.is_mock && (
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60">
+                          Datos sintéticos
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 mt-1 text-xs text-slate-500 dark:text-slate-400 font-sans">
                       <span>Período base: {report.periodo || 'Último informado'}</span>

@@ -204,6 +204,10 @@ export interface DebtorReport {
     cheques_monto: number
     alerts_count: number
   }
+  is_mock?: boolean
+  data_source?: 'bcra' | 'mock'
+  fallback_reason?: string | null
+  fallback_message?: string | null
 }
 
 // -------------------------------------------------------------

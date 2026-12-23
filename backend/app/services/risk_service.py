@@ -95,7 +95,8 @@ class RiskService:
             if cached and cached.raw_payload:
                 # Anti-poison guard: If cached item is a mock persona or mock default loan, bypass cache
                 is_mock_payload = (
-                    cached.denomination in (
+                    (isinstance(cached.raw_payload, dict) and bool(cached.raw_payload.get("is_mock")))
+                    or cached.denomination in (
                         "DISTRIBUIDORA DEL SUR S.A.",
                         "LOGISTICA RIOPLATENSE S.R.L.",
                         "ALVAREZ LUCIA MARIANA",
@@ -129,8 +130,11 @@ class RiskService:
 
         parsed_report = self._parse_debtor_data(clean, raw_deudas, raw_cheques)
 
-        # Store in cache table if db session provided
-        if db is not None:
+        # Store in cache table if db session provided (skip persisting transient BCRA outage fallbacks)
+        if db is not None and parsed_report.get("fallback_reason") not in (
+            "bcra_maintenance",
+            "bcra_unavailable",
+        ):
             stmt = (
                 get_upsert_stmt(CuitCache, db)
                 .values(
@@ -178,6 +182,12 @@ class RiskService:
 
         periods = results.get("periodos") or []
 
+        meta = raw_deudas.get("_meta") if isinstance(raw_deudas, dict) else None
+        is_mock = bool(meta.get("is_mock")) if isinstance(meta, dict) else False
+        data_source = str(meta.get("source") or ("mock" if is_mock else "bcra")) if isinstance(meta, dict) else "bcra"
+        fallback_reason = meta.get("fallback_reason") if isinstance(meta, dict) else None
+        fallback_message = meta.get("fallback_message") if isinstance(meta, dict) else None
+
         # If no debt registered at all (clean profile)
         if not periods:
             return {
@@ -195,6 +205,10 @@ class RiskService:
                 "alertas_tempranas": [],
                 "nivel_riesgo": "OPTIMAL",
                 "fecha_consulta": datetime.now().isoformat(),
+                "is_mock": is_mock,
+                "data_source": data_source,
+                "fallback_reason": fallback_reason,
+                "fallback_message": fallback_message,
             }
 
         # Latest period is the first element
@@ -265,6 +279,10 @@ class RiskService:
             "total_cheques_rechazados": len(parsed_cheques),
             "monto_total_cheques": round(monto_total_cheques, 2),
             "fecha_consulta": datetime.now().isoformat(),
+            "is_mock": is_mock,
+            "data_source": data_source,
+            "fallback_reason": fallback_reason,
+            "fallback_message": fallback_message,
         }
 
         # Evaluate early-warning alert badges & risk level

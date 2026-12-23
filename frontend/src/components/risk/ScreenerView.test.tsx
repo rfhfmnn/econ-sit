@@ -110,4 +110,35 @@ describe('Credit Screener Components', () => {
 
     expect(screen.getByText(/Carga\/cobertura/i)).toBeDefined()
   })
+
+  it('displays warning banner when BCRA returns synthetic fallback due to maintenance', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(() =>
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              ...mockDebtorReport,
+              is_mock: true,
+              data_source: 'mock',
+              fallback_reason: 'bcra_maintenance',
+              fallback_message:
+                'La API de Central de deudores del BCRA respondió HTTP 503 (El servicio se encuentra en mantenimiento.).',
+            }),
+        })
+      )
+    )
+
+    render(<ScreenerView initialCuit="20-30123456-3" />)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('bcra-fallback-warning')).toBeDefined()
+    })
+
+    expect(
+      screen.getByText('Servicio de Central de deudores BCRA en mantenimiento')
+    ).toBeDefined()
+    expect(screen.getByText('Datos sintéticos')).toBeDefined()
+  })
 })

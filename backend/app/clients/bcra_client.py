@@ -170,7 +170,17 @@ class BCRAClient:
         url = f"{self.base_url}/centraldedeudores/v1.0/Deudas/{clean_cuit}"
 
         if self.force_mock:
-            return get_mock_deudas(clean_cuit)
+            mock_data = dict(get_mock_deudas(clean_cuit))
+            mock_data["_meta"] = {
+                "is_mock": True,
+                "source": "mock",
+                "fallback_reason": "force_mock",
+                "fallback_message": (
+                    "El modo de datos sintéticos está activado (BCRA_USE_MOCKS). "
+                    "Los datos mostrados son de demostración y no corresponden al CUIT consultado."
+                ),
+            }
+            return mock_data
 
         try:
             response = self.client.get(url)
@@ -183,7 +193,35 @@ class BCRAClient:
                         "denominacion": f"CONTRIBUYENTE {clean_cuit} (Sin deuda registrada en BCRA)",
                         "periodos": [],
                     },
+                    "_meta": {
+                        "is_mock": False,
+                        "source": "bcra",
+                        "fallback_reason": None,
+                        "fallback_message": None,
+                    },
                 }
+            if response.status_code == 503:
+                bcra_msg = "El servicio se encuentra en mantenimiento."
+                try:
+                    err_json = response.json()
+                    msgs = err_json.get("errorMessages")
+                    if isinstance(msgs, list) and msgs:
+                        bcra_msg = str(msgs[0])
+                except Exception:
+                    pass
+                logger.warning("BCRA API %s returned 503 (%s). Falling back to mock data.", url, bcra_msg)
+                mock_data = dict(get_mock_deudas(clean_cuit))
+                mock_data["_meta"] = {
+                    "is_mock": True,
+                    "source": "mock",
+                    "fallback_reason": "bcra_maintenance",
+                    "fallback_message": (
+                        f"La API de Central de deudores del BCRA respondió HTTP 503 ({bcra_msg}). "
+                        "Los datos mostrados son sintéticos de demostración y no corresponden al CUIT consultado."
+                    ),
+                }
+                return mock_data
+
             response.raise_for_status()
             data = response.json()
             if isinstance(data, dict) and data.get("status") == 404:
@@ -194,6 +232,20 @@ class BCRAClient:
                         "denominacion": f"CONTRIBUYENTE {clean_cuit} (Sin deuda registrada en BCRA)",
                         "periodos": [],
                     },
+                    "_meta": {
+                        "is_mock": False,
+                        "source": "bcra",
+                        "fallback_reason": None,
+                        "fallback_message": None,
+                    },
+                }
+            if isinstance(data, dict):
+                data = dict(data)
+                data["_meta"] = {
+                    "is_mock": False,
+                    "source": "bcra",
+                    "fallback_reason": None,
+                    "fallback_message": None,
                 }
             return data
         except Exception as exc:
@@ -203,7 +255,17 @@ class BCRAClient:
                 type(exc).__name__,
                 exc,
             )
-            return get_mock_deudas(clean_cuit)
+            mock_data = dict(get_mock_deudas(clean_cuit))
+            mock_data["_meta"] = {
+                "is_mock": True,
+                "source": "mock",
+                "fallback_reason": "bcra_unavailable",
+                "fallback_message": (
+                    "No se pudo conectar con la API de Central de deudores del BCRA. "
+                    "Los datos mostrados son sintéticos de demostración y no corresponden al CUIT consultado."
+                ),
+            }
+            return mock_data
 
     def get_cheques_rechazados(self, cuit: str) -> Dict[str, Any]:
         """Fetch rejected checks records from Central de Deudores for a given CUIT."""

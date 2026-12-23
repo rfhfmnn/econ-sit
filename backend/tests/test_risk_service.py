@@ -176,3 +176,26 @@ def test_non_bank_concentration_threshold():
     codes = {b["code"] for b in badges}
     assert "NON_BANK_CONCENTRATION" in codes
 
+
+def test_bcra_503_maintenance_sets_mock_fallback_metadata():
+    """Verify HTTP 503 maintenance from BCRA sets is_mock=True and bcra_maintenance reason."""
+    import httpx
+    from backend.app.clients.bcra_client import BCRAClient
+    from backend.app.services.risk_service import RiskService
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            503,
+            json={"status": 503, "errorMessages": ["El servicio se encuentra en mantenimiento."]},
+        )
+
+    client = BCRAClient(force_mock=False)
+    client.client = httpx.Client(transport=httpx.MockTransport(handler))
+    svc = RiskService(bcra_client=client)
+
+    report = svc.get_debtor_report("20-30123456-3")
+    assert report["is_mock"] is True
+    assert report["data_source"] == "mock"
+    assert report["fallback_reason"] == "bcra_maintenance"
+    assert "mantenimiento" in (report["fallback_message"] or "").lower()
+
