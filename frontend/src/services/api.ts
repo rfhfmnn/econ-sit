@@ -29,7 +29,6 @@ import type {
   SystemStatusResponse,
   TimeSeriesPoint,
   VariableCatalogItem,
-  WorkbenchCatalogItem,
 } from '../types'
 import { KNOWN_BCRA_VARIABLES } from '../types'
 
@@ -361,41 +360,6 @@ export const api = {
     return request<IndecComexNomenclaturasResponse>(
       `/macro/indec/comex/nomenclaturas${qs}`
     )
-  },
-
-  // -------------------------------------------------------------
-  // Universal Multi-Variable Workbench Endpoints
-  // -------------------------------------------------------------
-  getWorkbenchCatalog: (
-    q?: string,
-    source?: string,
-    limit?: number,
-    category?: string
-  ): Promise<WorkbenchCatalogItem[]> => {
-    const params = new URLSearchParams()
-    if (q) params.append('q', q)
-    if (source && source !== 'all') params.append('source', source)
-    if (category && category !== 'all') params.append('category', category)
-    if (limit !== undefined && limit !== null) params.append('limit', String(limit))
-    const qs = params.toString() ? `?${params.toString()}` : ''
-    return request<WorkbenchCatalogItem[]>(`/macro/workbench/catalog${qs}`)
-  },
-
-  downloadWorkbenchExcel: async (payload: {
-    aligned_data: any[]
-    stats_data?: any[]
-    series_headers?: Array<{ key: string; name: string }>
-  }): Promise<Blob> => {
-    const url = `${BASE_URL}/export/workbench-excel`
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-    if (!response.ok) {
-      throw new Error(`Failed to generate Workbench Excel export: ${response.statusText}`)
-    }
-    return response.blob()
   },
 
   // -------------------------------------------------------------
