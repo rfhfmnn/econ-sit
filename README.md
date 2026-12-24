@@ -2,7 +2,7 @@
 
 > 🌐 **Live Public Deployment:** [Economic & Credit Risk Dashboard (BCRA)](https://econsit.onrender.com/)
 
-An institutional-grade financial and credit risk intelligence dashboard powered by public data from the **Banco Central de la República Argentina (BCRA)**, **ArgentinaDatos (REM)**, and complementary financial FX sources (**DolarApi**).
+An institutional-grade financial and credit risk intelligence dashboard powered by public data from the **Banco Central de la República Argentina (BCRA)**, **Instituto Nacional de Estadísticas y Censos (INDEC)**, **ArgentinaDatos (REM)**, and complementary financial FX sources (**DolarApi**).
 
 ---
 
